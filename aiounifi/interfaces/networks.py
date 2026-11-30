@@ -28,6 +28,7 @@ class Networks(APIHandler[Network]):
         network: Network,
         *,
         enabled: bool | None = None,
+        internet_access_enabled: bool | None = None,
         wan_failover_priority: int | None = None,
         wan_load_balance_type: WanLoadBalanceType | None = None,
         wan_load_balance_weight: int | None = None,
@@ -37,6 +38,7 @@ class Networks(APIHandler[Network]):
             NetworkUpdateRequest.create(
                 network,
                 enabled=enabled,
+                internet_access_enabled=internet_access_enabled,
                 wan_failover_priority=wan_failover_priority,
                 wan_load_balance_type=wan_load_balance_type,
                 wan_load_balance_weight=wan_load_balance_weight,
