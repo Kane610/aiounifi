@@ -17,11 +17,11 @@ jobs:
       matrix:
         include:
           - name: Ruff lint
-            command: ruff check aiounifi tests
+            command: ruff check aiounifi tests script
           - name: Ruff format
-            command: ruff format --check aiounifi tests
+            command: ruff format --check aiounifi tests script
           - name: mypy
-            command: mypy aiounifi
+            command: mypy aiounifi script/_maintenance.py
           - name: pytest
             command: pytest tests --doctest-modules --junitxml=junit/test-results.xml --cov=aiounifi --cov-report=xml --cov-report=html
 
