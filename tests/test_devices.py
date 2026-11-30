@@ -1557,6 +1557,16 @@ def test_device_get_radio_band() -> None:
                 "led_override_color": "#ffffff",
             },
         ),
+        (
+            [{"device_id": "01", "mac": "0", "hw_caps": 0xD000}],
+            {"brightness": 10, "color": "#ffffff"},
+            {"led_override": "on", "led_override_color_brightness": 10},
+        ),
+        (
+            [{"device_id": "01", "mac": "0", "hw_caps": 0x9000}],
+            {"brightness": 10, "color": "#ffffff"},
+            {"led_override": "on"},
+        ),
     ],
 )
 @pytest.mark.usefixtures("_mock_endpoints")
