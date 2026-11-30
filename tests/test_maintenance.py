@@ -60,12 +60,15 @@ elif args[:2] == ["pip", "compile"]:
 elif args[:2] == ["lock", "--upgrade"]:
     pathlib.Path("uv.lock").write_text(f'locked = "{os.environ.get("RESOLVED_VERSION", "2.0")}"\\n')
 elif args[:2] == ["lock", "--check"]:
-    pass
+    if os.environ.get("FAIL_LOCK") == "1":
+        raise SystemExit(1)
 elif args[0] == "sync":
+    if os.environ.get("FAIL_SYNC") == "1":
+        raise SystemExit(1)
     bindir = pathlib.Path(os.environ["UV_PROJECT_ENVIRONMENT"]) / "bin"
     bindir.mkdir(parents=True)
     python = bindir / "python"
-    python.write_text('#!/bin/sh\\nprintf "%s\\\\n" "$*" >> "$CHECK_LOG"\\n[ "${CHECK_FAIL:-0}" != 1 ]\\n')
+    python.write_text('#!/bin/sh\\nprintf "%s\\\\n" "$*" >> "$CHECK_LOG"\\nif [ -n "${CHECK_FAIL:-}" ]; then case "$*" in "-m $CHECK_FAIL"*|"$CHECK_FAIL"*) exit 1;; esac; fi\\n')
     python.chmod(0o755)
 else:
     raise SystemExit(f"Unexpected uv command: {args}")
@@ -157,7 +160,10 @@ def test_version_and_dependencies_published(
     assert lock == 'locked = "2.0"\n'
     assert checks.read_text().splitlines()[-1] == "script/check_install.py"
     assert len(checks.read_text().splitlines()) == 5
-    assert any(call[:2] == ["pr", "create"] for call in gh_calls(calls))
+    create = next(call for call in gh_calls(calls) if call[:2] == ["pr", "create"])
+    body = create[create.index("--body") + 1]
+    assert "`pytest tests --doctest-modules`: passed" in body
+    assert "Project pre-commit hooks skipped" not in body
 
 
 def test_local_dependency_update(
@@ -360,26 +366,135 @@ def test_rejects_unsafe_existing_pr(
     assert not git(repo, "status", "--porcelain")
 
 
-def test_failed_checks_do_not_publish(
-    maintenance_repo: tuple[Path, Path, Path, Path], monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    "failed_check",
+    ["pytest", "mypy", "ruff check", "ruff format", "script/check_install.py"],
+)
+def test_failed_checks_are_reported_and_published(
+    maintenance_repo: tuple[Path, Path, Path, Path],
+    monkeypatch: pytest.MonkeyPatch,
+    failed_check: str,
 ) -> None:
-    """A failed validation leaves changes for inspection and does not push."""
-    repo, remote, calls, _ = maintenance_repo
-    monkeypatch.setenv("CHECK_FAIL", "1")
+    """Failed checks remain visible but do not prevent creating a release PR."""
+    repo, remote, calls, checks = maintenance_repo
+    monkeypatch.setenv("CHECK_FAIL", failed_check)
     result = run_script(repo, "bump_version.sh")
-    assert result.returncode != 0
-    assert git(repo, "status", "--porcelain")
+    assert result.returncode == 0, result.stderr
     remote_branches = subprocess.check_output(
         ["git", "--git-dir", str(remote), "branch", "--list", "bump_to_v104"], text=True
     )
-    assert not remote_branches.strip()
+    assert remote_branches.strip()
+    assert len(checks.read_text().splitlines()) == 5
+    create = next(call for call in gh_calls(calls) if call[:2] == ["pr", "create"])
+    body = create[create.index("--body") + 1]
+    assert any(failed_check in line and "FAILED" in line for line in body.splitlines())
+    assert "Project pre-commit hooks skipped" in body
+    assert "checks passed" not in body.lower()
+
+
+def test_failed_setup_reports_skipped_checks(
+    maintenance_repo: tuple[Path, Path, Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A failed environment setup is reported instead of claiming checks ran."""
+    repo, _, calls, checks = maintenance_repo
+    monkeypatch.setenv("FAIL_SYNC", "1")
+    result = run_script(repo, "bump_version.sh")
+    assert result.returncode == 0, result.stderr
+    assert not checks.exists()
+    create = next(call for call in gh_calls(calls) if call[:2] == ["pr", "create"])
+    body = create[create.index("--body") + 1]
+    assert "uv sync" in body
+    assert "FAILED" in body
+    assert "NOT RUN" in body
+
+
+def test_lock_check_failure_is_reported_and_other_checks_run(
+    maintenance_repo: tuple[Path, Path, Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A failed lock check does not hide subsequent validation results."""
+    repo, _, calls, checks = maintenance_repo
+    monkeypatch.setenv("FAIL_LOCK", "1")
+    result = run_script(repo, "bump_version.sh")
+    assert result.returncode == 0, result.stderr
+    assert len(checks.read_text().splitlines()) == 5
+    create = next(call for call in gh_calls(calls) if call[:2] == ["pr", "create"])
+    body = create[create.index("--body") + 1]
+    assert "`uv lock --check`: FAILED" in body
+    assert "`pytest tests --doctest-modules`: passed" in body
+
+
+def test_check_command_still_fails_on_validation_error(
+    maintenance_repo: tuple[Path, Path, Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Standalone validation remains a strict check."""
+    repo, _, _, _ = maintenance_repo
+    monkeypatch.setenv("CHECK_FAIL", "pytest")
+    result = run_script(repo, "check.sh")
+    assert result.returncode != 0
+
+
+def test_failed_hook_check_is_skipped_during_publication(
+    maintenance_repo: tuple[Path, Path, Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Skip project check hooks after a failure without disabling the Git hook."""
+    repo, _, calls, _ = maintenance_repo
+    hook = repo / ".git" / "hooks" / "pre-commit"
+    hook.write_text(
+        '#!/bin/sh\ncase ",$SKIP," in *,mypy,*) ;; *) exit 1;; esac\n'
+        'case ",$SKIP," in *,custom,*) exit 0;; *) exit 1;; esac\n'
+    )
+    hook.chmod(0o755)
+    monkeypatch.setenv("CHECK_FAIL", "mypy")
+    monkeypatch.setenv("SKIP", "custom")
+    result = run_script(repo, "bump_version.sh")
+    assert result.returncode == 0, result.stderr
+    create = next(call for call in gh_calls(calls) if call[:2] == ["pr", "create"])
+    assert "mypy" in create[create.index("--body") + 1]
+
+
+def test_existing_pr_comment_reports_failed_checks(
+    maintenance_repo: tuple[Path, Path, Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Existing PR updates report failed checks without claiming success."""
+    repo, _, calls, _ = maintenance_repo
+    git(repo, "switch", "-c", "feature")
+    git(repo, "push", "-u", "origin", "feature")
+    monkeypatch.setenv("GH_PRS", '[{"number":42}]')
+    monkeypatch.setenv("CHECK_FAIL", "pytest")
+    result = run_script(repo, "bump_dependencies.sh", "--pr")
+    assert result.returncode == 0, result.stderr
+    comment = next(
+        call for call in gh_calls(calls) if call[:3] == ["pr", "comment", "42"]
+    )
+    body = comment[comment.index("--body") + 1]
+    assert any("pytest" in line and "FAILED" in line for line in body.splitlines())
+    assert "checks passed" not in body.lower()
+
+
+def test_other_git_hooks_still_block_publication(
+    maintenance_repo: tuple[Path, Path, Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A failed check does not bypass unrelated Git hooks."""
+    repo, remote, calls, _ = maintenance_repo
+    hook = repo / ".git" / "hooks" / "pre-commit"
+    hook.write_text("#!/bin/sh\nexit 1\n")
+    hook.chmod(0o755)
+    monkeypatch.setenv("CHECK_FAIL", "pytest")
+    result = run_script(repo, "bump_version.sh")
+    assert result.returncode != 0
+    assert not subprocess.check_output(
+        ["git", "--git-dir", str(remote), "branch", "--list", "bump_to_v104"], text=True
+    ).strip()
     assert not any(call[:2] == ["pr", "create"] for call in gh_calls(calls))
 
 
 @pytest.mark.parametrize("filename", ["pyproject.toml", "uv.lock"])
+@pytest.mark.parametrize("failed_validation", [False, True])
 def test_commit_hook_changes_are_not_pushed(
     maintenance_repo: tuple[Path, Path, Path, Path],
+    monkeypatch: pytest.MonkeyPatch,
     filename: str,
+    failed_validation: bool,
 ) -> None:
     """A hook cannot publish files different from those validated."""
     repo, remote, calls, _ = maintenance_repo
@@ -388,6 +503,8 @@ def test_commit_hook_changes_are_not_pushed(
         f'#!/bin/sh\necho "# hook change" >> {filename}\ngit add {filename}\n'
     )
     hook.chmod(0o755)
+    if failed_validation:
+        monkeypatch.setenv("CHECK_FAIL", "pytest")
     result = run_script(repo, "bump_version.sh")
     assert result.returncode != 0
     assert f"changed validated {filename}" in result.stderr

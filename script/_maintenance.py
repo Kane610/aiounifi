@@ -345,8 +345,9 @@ def next_version(requested: int | None) -> str:
     return str(version)
 
 
-def validate() -> None:
-    """Run the CI checks against dependencies installed in an isolated environment."""
+def validate(*, allow_failure: bool = False) -> list[tuple[str, str]]:
+    """Run isolated checks, optionally recording failures for a pull request."""
+    results: list[tuple[str, str]] = []
     with TemporaryDirectory(prefix="aiounifi-check-") as directory:
         root = Path(directory)
         environment = root / "venv"
@@ -355,17 +356,81 @@ def validate() -> None:
             UV_PROJECT_ENVIRONMENT=str(environment),
             COVERAGE_FILE=str(root / ".coverage"),
         )
-        command(UV, "lock", "--check", env=env)
-        command(UV, "sync", "--locked", "--all-extras", "--python", "3.13", env=env)
+
+        def run_check(label: str, args: tuple[str, ...]) -> bool:
+            try:
+                command(*args, env=env)
+            except (OSError, subprocess.CalledProcessError) as error:
+                if not allow_failure or (
+                    isinstance(error, subprocess.CalledProcessError)
+                    and error.returncode < 0
+                ):
+                    raise
+                sys.stderr.write(f"Validation failed: {label}: {error}\n")
+                results.append((label, "FAILED"))
+                return False
+            results.append((label, "passed"))
+            return True
+
+        run_check("uv lock --check", (UV, "lock", "--check"))
+        installed = run_check(
+            "uv sync --locked --all-extras --python 3.13",
+            (UV, "sync", "--locked", "--all-extras", "--python", "3.13"),
+        )
         python = str(environment / "bin" / "python")
-        for args in (
-            ("ruff", "check", "aiounifi", "tests", "script"),
-            ("ruff", "format", "--check", "aiounifi", "tests", "script"),
-            ("mypy", "aiounifi", "script/_maintenance.py", "script/check_install.py"),
-            ("pytest", "tests", "--doctest-modules"),
-        ):
-            command(python, "-m", *args, env=env)
-        command(python, "script/check_install.py", env=env)
+        checks = (
+            (
+                "ruff check aiounifi tests script",
+                ("ruff", "check", "aiounifi", "tests", "script"),
+            ),
+            (
+                "ruff format --check aiounifi tests script",
+                ("ruff", "format", "--check", "aiounifi", "tests", "script"),
+            ),
+            (
+                "mypy aiounifi script/_maintenance.py script/check_install.py",
+                (
+                    "mypy",
+                    "aiounifi",
+                    "script/_maintenance.py",
+                    "script/check_install.py",
+                ),
+            ),
+            (
+                "pytest tests --doctest-modules",
+                ("pytest", "tests", "--doctest-modules"),
+            ),
+        )
+        for label, args in checks:
+            if installed:
+                run_check(label, (python, "-m", *args))
+            else:
+                results.append((label, "NOT RUN"))
+        if installed:
+            run_check(
+                "python script/check_install.py", (python, "script/check_install.py")
+            )
+        else:
+            results.append(("python script/check_install.py", "NOT RUN"))
+    return results
+
+
+def commit_maintenance(
+    files: set[str], title: str, *, skip_project_hooks: bool
+) -> tuple[str, ...]:
+    """Commit maintenance files, allowing failed checks to be reviewed in a PR."""
+    command("git", "add", "--", *sorted(files))
+    env = os.environ.copy()
+    skipped_hooks: tuple[str, ...] = ()
+    if skip_project_hooks:
+        skipped_hooks = ("uv-lock", "ruff-check", "ruff-format", "mypy", "ty")
+        hooks = ",".join(skipped_hooks)
+        env["SKIP"] = ",".join(filter(None, (env.get("SKIP"), hooks)))
+        sys.stderr.write(
+            f"Skipping project pre-commit hooks after failed checks: {hooks}\n"
+        )
+    command("git", "commit", "-m", title, env=env)
+    return skipped_hooks
 
 
 def publish(target: Publication, *, version: str | None) -> None:
@@ -381,7 +446,7 @@ def publish(target: Publication, *, version: str | None) -> None:
         )
         return
     before = {path: (ROOT / path).read_bytes() for path in MAINTENANCE_FILES}
-    validate()
+    results = validate(allow_failure=True)
     require_branch(target)
     require_open_pr(target)
     files = require_allowed_changes(expected_index=target.staged_files)
@@ -396,9 +461,13 @@ def publish(target: Publication, *, version: str | None) -> None:
         if version is not None
         else "Update Python dependencies"
     )
+    skipped_hooks: tuple[str, ...] = ()
     if files:
-        command("git", "add", "--", *sorted(files))
-        command("git", "commit", "-m", title)
+        skipped_hooks = commit_maintenance(
+            files,
+            title,
+            skip_project_hooks=any(status != "passed" for _, status in results),
+        )
         if changed_files():
             raise ValueError("Commit hooks left changes; review them before pushing")
         for path, content in before.items():
@@ -422,15 +491,15 @@ def publish(target: Publication, *, version: str | None) -> None:
     if target.number is None:
         push.append(f"--force-with-lease=refs/heads/{target.branch}:")
     command(*push, "origin", target.branch)
-    evidence = (
-        "Isolated checks passed:\n"
-        "- `uv lock --check`\n"
-        "- `ruff check aiounifi tests script`\n"
-        "- `ruff format --check aiounifi tests script`\n"
-        "- `mypy aiounifi script/_maintenance.py script/check_install.py`\n"
-        "- `pytest tests --doctest-modules`\n"
-        "- `python script/check_install.py`"
+    evidence = "Isolated check results:\n" + "\n".join(
+        f"- `{label}`: {status}" for label, status in results
     )
+    if files and skipped_hooks:
+        evidence += (
+            "\n\nProject pre-commit hooks skipped because checks failed or could not run: "
+            + ", ".join(skipped_hooks)
+            + "."
+        )
     if target.number is not None:
         command(
             "gh",
@@ -440,7 +509,7 @@ def publish(target: Publication, *, version: str | None) -> None:
             "--repo",
             target.repository,
             "--body",
-            f"Dependency maintenance checks passed for `{output('git', 'rev-parse', 'HEAD')}`.\n\n{evidence}",
+            f"Dependency maintenance checks completed for `{output('git', 'rev-parse', 'HEAD')}`.\n\n{evidence}",
         )
     else:
         command(
