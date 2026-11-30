@@ -91,11 +91,15 @@ resolved first.
 
 Version bumps require a clean, up-to-date default branch and increment its
 integer version; pass a higher integer to select a version explicitly, for
-example `./script/bump_version.sh 105`. All publication modes run CI checks
-before committing or pushing. They require Python 3.13 or newer, `uv`, Git,
-and an authenticated GitHub CLI, with `origin` pointing to the GitHub
-repository. If a step fails, completed changes remain in place for inspection.
-Creating a PR does not publish a release or upload to PyPI.
+example `./script/bump_version.sh 105`. Publication runs isolated checks and
+reports their results in the PR, but failed checks do not prevent publication.
+If validation fails, project check hooks are skipped for the maintenance
+commit; other Git hooks and publication safeguards still apply.
+`./script/check.sh` remains strict and fails if a check fails. Publication
+requires Python 3.13 or newer, `uv`, Git, and an authenticated GitHub CLI,
+with `origin` pointing to the GitHub repository. If a required step fails,
+completed changes remain in place for inspection. Creating a PR does not
+publish a release or upload to PyPI.
 
 The GitHub release workflow publishes to PyPI using Trusted Publishing and
 generates PEP 740 publish attestations for each distribution.
