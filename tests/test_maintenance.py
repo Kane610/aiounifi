@@ -163,7 +163,7 @@ def test_version_and_dependencies_published(
     create = next(call for call in gh_calls(calls) if call[:2] == ["pr", "create"])
     body = create[create.index("--body") + 1]
     assert "`pytest tests --doctest-modules`: passed" in body
-    assert "Project pre-commit hooks skipped" not in body
+    assert "Project prek hooks skipped" not in body
 
 
 def test_local_dependency_update(
@@ -388,7 +388,7 @@ def test_failed_checks_are_reported_and_published(
     create = next(call for call in gh_calls(calls) if call[:2] == ["pr", "create"])
     body = create[create.index("--body") + 1]
     assert any(failed_check in line and "FAILED" in line for line in body.splitlines())
-    assert "Project pre-commit hooks skipped" in body
+    assert "Project prek hooks skipped" in body
     assert "checks passed" not in body.lower()
 
 

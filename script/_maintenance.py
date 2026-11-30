@@ -426,9 +426,7 @@ def commit_maintenance(
         skipped_hooks = ("uv-lock", "ruff-check", "ruff-format", "mypy", "ty")
         hooks = ",".join(skipped_hooks)
         env["SKIP"] = ",".join(filter(None, (env.get("SKIP"), hooks)))
-        sys.stderr.write(
-            f"Skipping project pre-commit hooks after failed checks: {hooks}\n"
-        )
+        sys.stderr.write(f"Skipping project prek hooks after failed checks: {hooks}\n")
     command("git", "commit", "-m", title, env=env)
     return skipped_hooks
 
@@ -496,7 +494,7 @@ def publish(target: Publication, *, version: str | None) -> None:
     )
     if files and skipped_hooks:
         evidence += (
-            "\n\nProject pre-commit hooks skipped because checks failed or could not run: "
+            "\n\nProject prek hooks skipped because checks failed or could not run: "
             + ", ".join(skipped_hooks)
             + "."
         )
