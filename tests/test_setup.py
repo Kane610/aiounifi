@@ -59,7 +59,7 @@ def test_setup_selects_latest_managed_python_and_installs_hooks(
         "python install --upgrade --no-bin 3.13",
         "python find --no-project --system --managed-python 3.13",
         f"sync --locked --all-extras --inexact --python {managed}",
-        "run --locked --no-sync pre-commit install --install-hooks",
+        "run --locked --no-sync prek install",
     ]
 
 

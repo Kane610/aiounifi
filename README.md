@@ -71,7 +71,7 @@ uv run --locked python script/check_install.py  # Check the built wheel and CLI
 Setup installs `uv` for the current user if needed, upgrades the Python 3.13
 installation in this checkout's `.uv-python` directory to the latest patch
 available to that version of `uv`, syncs `.venv` from `uv.lock`, and installs
-the configured pre-commit hooks. It preserves extra packages in an existing
+the configured prek hooks. It preserves extra packages in an existing
 compatible `.venv` and refuses to replace an environment using another
 interpreter. The hooks use the locked environment for Ruff, mypy, and advisory
 `ty` checks; rerun setup after dependency changes to refresh `.venv`.
