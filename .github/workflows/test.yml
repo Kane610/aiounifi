@@ -1,6 +1,3 @@
-# This workflow will install Python dependencies, run tests and lint with a single version of Python
-# For more information see: https://help.github.com/actions/language-and-framework-guides/using-python-with-github-actions
-
 name: Run Tests
 
 on:
@@ -10,27 +7,75 @@ on:
     branches: [master]
 
 jobs:
-  build:
+  checks:
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Ruff lint
+            command: ruff check aiounifi tests
+          - name: Ruff format
+            command: ruff format --check aiounifi tests
+          - name: mypy
+            command: mypy aiounifi
+          - name: pytest
+            command: pytest tests --doctest-modules --junitxml=junit/test-results.xml --cov=aiounifi --cov-report=xml --cov-report=html
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
       - name: Install dependencies
+        run: pip install ".[requirements, requirements-test]"
+      - name: Run ${{ matrix.name }}
+        id: check
+        run: ${{ matrix.command }}
+      - name: Summarize test results
+        if: ${{ !cancelled() && matrix.name == 'pytest' && steps.check.outcome != 'skipped' && steps.check.outcome != '' }}
         run: |
-          pip install ".[requirements, requirements-test]"
-      - name: Check lint with Ruff
-        run: |
-          ruff check aiounifi tests
-      - name: Check format with Ruff
-        run: |
-          ruff format --check aiounifi tests
-      - name: Check typing with mypy
-        run: |
-          mypy aiounifi
-      - name: Test with pytest
-        run: |
-          pytest tests --doctest-modules --junitxml=junit/test-results.xml --cov=aiounifi --cov-report=xml --cov-report=html
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          junit = Path("junit/test-results.xml")
+          coverage = Path("coverage.xml")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write("## Test results\n\n")
+              if junit.exists():
+                  suites = ET.parse(junit).getroot().iter("testsuite")
+                  totals = {key: 0 for key in ("tests", "failures", "errors", "skipped")}
+                  for suite in suites:
+                      for key in totals:
+                          totals[key] += int(suite.get(key, "0"))
+                  summary.write("| Tests | Failures | Errors | Skipped |\n")
+                  summary.write("| ---: | ---: | ---: | ---: |\n")
+                  summary.write("| " + " | ".join(str(totals[key]) for key in totals) + " |\n")
+              else:
+                  summary.write("Test results were not generated.\n")
+              if coverage.exists():
+                  rate = float(ET.parse(coverage).getroot().attrib["line-rate"])
+                  summary.write(f"\nLine coverage: **{rate:.2%}**\n")
+              else:
+                  summary.write("\nCoverage report was not generated.\n")
+          PY
+      - name: Upload test reports
+        if: ${{ !cancelled() && matrix.name == 'pytest' && steps.check.outcome != 'skipped' && steps.check.outcome != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: test-reports
+          path: |
+            junit/test-results.xml
+            coverage.xml
+            htmlcov/
+          if-no-files-found: warn
