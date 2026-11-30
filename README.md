@@ -58,6 +58,7 @@ Repository maintenance commands:
 ./script/bump_dependencies.sh --pr  # Validate and publish dependency updates
 ./script/bump_version.sh           # Update dependencies and open a release PR
 ./script/check.sh                   # Run CI checks in an isolated environment
+uv run --locked python script/check_install.py  # Check the built wheel and CLI
 ```
 
 Setup installs `uv` for the current user if needed, upgrades the Python 3.13
@@ -67,6 +68,8 @@ the configured pre-commit hooks. It preserves extra packages in an existing
 compatible `.venv` and refuses to replace an environment using another
 interpreter. The hooks use the locked environment for Ruff, mypy, and advisory
 `ty` checks; rerun setup after dependency changes to refresh `.venv`.
+CI also reports `ty` diagnostics as an advisory check. The installed-package
+check builds a wheel in a temporary copy and tests it in a separate environment.
 
 Dependency updates select stable direct releases compatible with the minimum
 supported Python. Review the resulting changes, especially major-version

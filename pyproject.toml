@@ -58,7 +58,7 @@ requirements-dev = [
 "Forum" = "https://community.home-assistant.io/t/unifi-network-integration-official-thread/"
 
 [project.scripts]
-aiounifi = "aiounifi.__main__:main"
+aiounifi = "aiounifi.__main__:cli"
 
 [tool.coverage.report]
 fail_under = 100

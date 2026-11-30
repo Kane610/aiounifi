@@ -361,10 +361,11 @@ def validate() -> None:
         for args in (
             ("ruff", "check", "aiounifi", "tests", "script"),
             ("ruff", "format", "--check", "aiounifi", "tests", "script"),
-            ("mypy", "aiounifi", "script/_maintenance.py"),
+            ("mypy", "aiounifi", "script/_maintenance.py", "script/check_install.py"),
             ("pytest", "tests", "--doctest-modules"),
         ):
             command(python, "-m", *args, env=env)
+        command(python, "script/check_install.py", env=env)
 
 
 def publish(target: Publication, *, version: str | None) -> None:
@@ -426,8 +427,9 @@ def publish(target: Publication, *, version: str | None) -> None:
         "- `uv lock --check`\n"
         "- `ruff check aiounifi tests script`\n"
         "- `ruff format --check aiounifi tests script`\n"
-        "- `mypy aiounifi script/_maintenance.py`\n"
-        "- `pytest tests --doctest-modules`"
+        "- `mypy aiounifi script/_maintenance.py script/check_install.py`\n"
+        "- `pytest tests --doctest-modules`\n"
+        "- `python script/check_install.py`"
     )
     if target.number is not None:
         command(

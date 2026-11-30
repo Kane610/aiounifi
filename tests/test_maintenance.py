@@ -91,6 +91,7 @@ else:
         "bump_dependencies.sh",
         "bump_version.sh",
         "check.sh",
+        "check_install.py",
     ):
         shutil.copy(Path(__file__).resolve().parents[1] / "script" / name, scripts)
     (repo / "pyproject.toml").write_text(
@@ -154,7 +155,8 @@ def test_version_and_dependencies_published(
         text=True,
     )
     assert lock == 'locked = "2.0"\n'
-    assert len(checks.read_text().splitlines()) == 4
+    assert checks.read_text().splitlines()[-1] == "script/check_install.py"
+    assert len(checks.read_text().splitlines()) == 5
     assert any(call[:2] == ["pr", "create"] for call in gh_calls(calls))
 
 
@@ -228,7 +230,8 @@ def test_pushes_existing_local_commits_without_empty_commit(
         ).strip()
         == head
     )
-    assert len(checks.read_text().splitlines()) == 4
+    assert checks.read_text().splitlines()[-1] == "script/check_install.py"
+    assert len(checks.read_text().splitlines()) == 5
     assert any(call[:3] == ["pr", "comment", "42"] for call in gh_calls(calls))
 
 

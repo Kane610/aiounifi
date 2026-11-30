@@ -21,7 +21,7 @@ repos:
         pass_filenames: false
       - id: mypy
         name: mypy
-        entry: sh -c 'if [ ! -x .venv/bin/python ]; then echo "Missing .venv. Run ./script/setup.sh first." >&2; exit 1; fi; .venv/bin/python -m mypy aiounifi script/_maintenance.py'
+        entry: sh -c 'if [ ! -x .venv/bin/python ]; then echo "Missing .venv. Run ./script/setup.sh first." >&2; exit 1; fi; .venv/bin/python -m mypy aiounifi script/_maintenance.py script/check_install.py'
         language: system
         pass_filenames: false
       - id: ty

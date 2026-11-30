@@ -169,7 +169,8 @@ async def main(
         await websession.close()
 
 
-if __name__ == "__main__":
+def cli() -> None:
+    """Parse command-line arguments and run the client."""
     parser = argparse.ArgumentParser()
     parser.add_argument("host", type=str)
     parser.add_argument("username", type=str, nargs="?", default="")
@@ -213,3 +214,7 @@ if __name__ == "__main__":
         )
     except KeyboardInterrupt:
         LOGGER.info("Keyboard interrupt")
+
+
+if __name__ == "__main__":
+    cli()
