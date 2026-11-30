@@ -44,6 +44,7 @@ def test_network_update_request_all_overrides():
     request = NetworkUpdateRequest.create(
         network,
         enabled=False,
+        internet_access_enabled=False,
         wan_failover_priority=3,
         wan_load_balance_type="failover-only",
         wan_load_balance_weight=20,
@@ -52,6 +53,7 @@ def test_network_update_request_all_overrides():
     assert request.data == {
         **network.raw,
         "enabled": False,
+        "internet_access_enabled": False,
         "wan_failover_priority": 3,
         "wan_load_balance_type": "failover-only",
         "wan_load_balance_weight": 20,
@@ -96,6 +98,8 @@ async def test_networks(unifi_controller):
     assert network.wan_load_balance_type == "weighted"
     assert network.wan_load_balance_weight == 80
     assert network.wan_type == "dhcp"
+    # The WAN fixture has no internet access setting.
+    assert network.internet_access_enabled is None
 
     # A GRE based 5G WAN is missing many of the keys an ethernet WAN has.
     network = networks[WAN3_ID]
@@ -108,6 +112,7 @@ async def test_networks(unifi_controller):
 
     network = networks[LAN_ID]
     assert network.purpose == "corporate"
+    assert network.internet_access_enabled is True
     assert network.is_wan is False
     assert network.wan_networkgroup is None
     assert network.wan_failover_priority is None
@@ -137,6 +142,33 @@ async def test_network_save(mock_aioresponse, unifi_controller, unifi_called_wit
         json=expected,
     )
     assert networks[WAN1_ID].wan_load_balance_weight == 60
+
+
+@pytest.mark.parametrize("network_payload", [NETWORKS])
+@pytest.mark.usefixtures("_mock_endpoints")
+async def test_network_save_internet_access(
+    mock_aioresponse, unifi_controller, unifi_called_with
+):
+    """Test that internet access of a LAN network can be turned off."""
+    networks = unifi_controller.networks
+    await networks.update()
+
+    network = networks[LAN_ID]
+    expected = {**deepcopy(network.raw), "internet_access_enabled": False}
+
+    mock_aioresponse.put(
+        f"https://host:8443/api/s/default/rest/networkconf/{LAN_ID}",
+        payload={"meta": {"rc": "ok"}, "data": [expected]},
+    )
+
+    await networks.save(network, internet_access_enabled=False)
+
+    assert unifi_called_with(
+        "put",
+        f"/api/s/default/rest/networkconf/{LAN_ID}",
+        json=expected,
+    )
+    assert networks[LAN_ID].internet_access_enabled is False
 
 
 @pytest.mark.parametrize("network_payload", [NETWORKS])

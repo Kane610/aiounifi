@@ -15,6 +15,7 @@ class TypedNetwork(TypedDict):
     attr_hidden_id: NotRequired[str]
     attr_no_delete: NotRequired[bool]
     enabled: NotRequired[bool]
+    internet_access_enabled: NotRequired[bool]
     ip_subnet: NotRequired[str]
     name: NotRequired[str]
     purpose: NotRequired[str]
@@ -48,6 +49,14 @@ class Network(ApiItem):
     def enabled(self) -> bool | None:
         """Is network enabled."""
         return self.raw.get("enabled")
+
+    @property
+    def internet_access_enabled(self) -> bool | None:
+        """Can clients on the network reach the internet.
+
+        Clients keep their local network access when this is off.
+        """
+        return self.raw.get("internet_access_enabled")
 
     @property
     def purpose(self) -> str | None:
@@ -105,6 +114,7 @@ class NetworkUpdateRequest(ApiRequest):
         network: Network,
         *,
         enabled: bool | None = None,
+        internet_access_enabled: bool | None = None,
         wan_failover_priority: int | None = None,
         wan_load_balance_type: WanLoadBalanceType | None = None,
         wan_load_balance_weight: int | None = None,
@@ -117,6 +127,8 @@ class NetworkUpdateRequest(ApiRequest):
         data = network.raw.copy()
         if enabled is not None:
             data["enabled"] = enabled
+        if internet_access_enabled is not None:
+            data["internet_access_enabled"] = internet_access_enabled
         if wan_failover_priority is not None:
             data["wan_failover_priority"] = wan_failover_priority
         if wan_load_balance_type is not None:

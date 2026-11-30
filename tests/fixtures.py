@@ -5379,6 +5379,7 @@ NETWORKS = [
     {
         "_id": "678a1b2c3d4e5f6071829307",
         "enabled": True,
+        "internet_access_enabled": True,
         "ip_subnet": "192.168.1.1/24",
         "name": "Default",
         "purpose": "corporate",
