@@ -24,6 +24,8 @@ import tomlkit
 
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / "pyproject.toml"
+LOCKFILE = ROOT / "uv.lock"
+MAINTENANCE_FILES = {"pyproject.toml", "uv.lock"}
 UV = os.environ.get("MAINTENANCE_UV", "uv")
 
 
@@ -60,28 +62,29 @@ def changed_files() -> set[str]:
 
 
 def require_allowed_changes(
-    *, clean: bool = False, expected_index: str | None = None
+    *, clean: bool = False, expected_index: dict[str, str] | None = None
 ) -> set[str]:
-    """Reject unrelated changes and partially staged manifest edits."""
+    """Reject unrelated changes and partially staged maintenance edits."""
     paths = changed_files()
-    unexpected = paths if clean else paths - {"pyproject.toml"}
+    unexpected = paths if clean else paths - MAINTENANCE_FILES
     if unexpected:
         raise ValueError(
             f"Unrelated or uncommitted changes: {', '.join(sorted(unexpected))}"
         )
-    staged = output("git", "diff", "--cached", "--name-only", "--", "pyproject.toml")
-    unstaged = output("git", "diff", "--name-only", "--", "pyproject.toml")
-    if (
-        staged
-        and unstaged
-        and (
-            expected_index is None
-            or output("git", "rev-parse", ":pyproject.toml") != expected_index
-        )
-    ):
-        raise ValueError(
-            "Resolve partially staged pyproject.toml changes before publishing"
-        )
+    for path in paths & MAINTENANCE_FILES:
+        staged = output("git", "diff", "--cached", "--name-only", "--", path)
+        unstaged = output("git", "diff", "--name-only", "--", path)
+        if (
+            staged
+            and unstaged
+            and (
+                expected_index is None
+                or output("git", "rev-parse", f":{path}") != expected_index.get(path)
+            )
+        ):
+            raise ValueError(
+                f"Resolve partially staged {path} changes before publishing"
+            )
     return paths
 
 
@@ -94,7 +97,7 @@ class Publication:
     branch: str
     number: int | None
     remote_head: str | None
-    staged_manifest: str | None
+    staged_files: dict[str, str]
 
 
 def require_open_pr(target: Publication) -> None:
@@ -127,11 +130,11 @@ def require_open_pr(target: Publication) -> None:
 def prepare_publication(*, version: str | None) -> Publication:
     """Select a safe new branch or an existing same-repository pull request."""
     require_allowed_changes(clean=version is not None)
-    staged_manifest = (
-        output("git", "rev-parse", ":pyproject.toml")
-        if output("git", "diff", "--cached", "--name-only", "--", "pyproject.toml")
-        else None
-    )
+    staged_files = {
+        path: output("git", "rev-parse", f":{path}")
+        for path in MAINTENANCE_FILES
+        if output("git", "diff", "--cached", "--name-only", "--", path)
+    }
     if not shutil.which("git") or not shutil.which("gh"):
         raise ValueError("Git and an authenticated GitHub CLI are required")
     command("gh", "auth", "status", "--active", "--hostname", "github.com")
@@ -162,7 +165,7 @@ def prepare_publication(*, version: str | None) -> Publication:
         if output("git", "ls-remote", "--heads", "origin", f"refs/heads/{branch}"):
             raise ValueError(f"Remote branch {branch} already exists")
         command("git", "switch", "-c", branch)
-        return Publication(name, base, branch, None, None, staged_manifest)
+        return Publication(name, base, branch, None, None, staged_files)
     if version is not None:
         raise ValueError(f"Run the version bump from the up-to-date {base} branch")
     if output("git", "merge-base", base_head, head) != base_head:
@@ -195,7 +198,7 @@ def prepare_publication(*, version: str | None) -> Publication:
     if output("git", "merge-base", remote_head, head) != remote_head:
         raise ValueError(f"The current branch must include origin/{branch}")
     target = Publication(
-        name, base, branch, prs[0]["number"], remote_head, staged_manifest
+        name, base, branch, prs[0]["number"], remote_head, staged_files
     )
     require_open_pr(target)
     return target
@@ -291,6 +294,7 @@ def resolve_versions(requirements: list[Requirement], python: str) -> dict[str, 
 def update_dependencies(*, version: str | None = None) -> bool:
     """Update direct dependencies for the minimum supported Python."""
     original = MANIFEST.read_text(encoding="utf-8")
+    original_lock = LOCKFILE.read_bytes()
     document = tomlkit.parse(original)
     project = document["project"]
     floors = [
@@ -326,8 +330,8 @@ def update_dependencies(*, version: str | None = None) -> bool:
     updated = tomlkit.dumps(document)
     if updated != original:
         MANIFEST.write_text(updated, encoding="utf-8")
-        return True
-    return False
+    command(UV, "lock", "--upgrade")
+    return updated != original or LOCKFILE.read_bytes() != original_lock
 
 
 def next_version(requested: int | None) -> str:
@@ -346,17 +350,14 @@ def validate() -> None:
     with TemporaryDirectory(prefix="aiounifi-check-") as directory:
         root = Path(directory)
         environment = root / "venv"
-        command(UV, "venv", "--python", "3.13", str(environment))
-        python = str(environment / "bin" / "python")
-        command(
-            UV,
-            "pip",
-            "install",
-            "--python",
-            python,
-            ".[requirements, requirements-test]",
+        env = dict(
+            os.environ,
+            UV_PROJECT_ENVIRONMENT=str(environment),
+            COVERAGE_FILE=str(root / ".coverage"),
         )
-        env = dict(os.environ, COVERAGE_FILE=str(root / ".coverage"))
+        command(UV, "lock", "--check", env=env)
+        command(UV, "sync", "--locked", "--all-extras", "--python", "3.13", env=env)
+        python = str(environment / "bin" / "python")
         for args in (
             ("ruff", "check", "aiounifi", "tests", "script"),
             ("ruff", "format", "--check", "aiounifi", "tests", "script"),
@@ -370,7 +371,7 @@ def publish(target: Publication, *, version: str | None) -> None:
     """Validate, commit, and publish without overwriting existing branches."""
     require_branch(target)
     require_open_pr(target)
-    files = require_allowed_changes(expected_index=target.staged_manifest)
+    files = require_allowed_changes(expected_index=target.staged_files)
     head = output("git", "rev-parse", "HEAD")
     pending_push = target.number is not None and head != target.remote_head
     if not files and not pending_push:
@@ -378,13 +379,15 @@ def publish(target: Publication, *, version: str | None) -> None:
             "No changes to publish; no commit or pull request was created.\n"
         )
         return
-    before = MANIFEST.read_bytes()
+    before = {path: (ROOT / path).read_bytes() for path in MAINTENANCE_FILES}
     validate()
     require_branch(target)
     require_open_pr(target)
-    files = require_allowed_changes(expected_index=target.staged_manifest)
-    if MANIFEST.read_bytes() != before:
-        raise ValueError("The manifest changed during validation; review and retry")
+    files = require_allowed_changes(expected_index=target.staged_files)
+    if any((ROOT / path).read_bytes() != content for path, content in before.items()):
+        raise ValueError(
+            "Maintenance files changed during validation; review and retry"
+        )
     if output("git", "rev-parse", "HEAD") != head:
         raise ValueError("The branch changed during validation; refusing to publish")
     title = (
@@ -393,21 +396,22 @@ def publish(target: Publication, *, version: str | None) -> None:
         else "Update Python dependencies"
     )
     if files:
-        command("git", "add", "--", "pyproject.toml")
+        command("git", "add", "--", *sorted(files))
         command("git", "commit", "-m", title)
         if changed_files():
             raise ValueError("Commit hooks left changes; review them before pushing")
-        committed = command("git", "show", "HEAD:pyproject.toml", capture=True)
-        if committed.encode("utf-8") != before:
-            raise ValueError(
-                "Commit hooks changed the validated manifest; review before pushing"
-            )
+        for path, content in before.items():
+            committed = command("git", "show", f"HEAD:{path}", capture=True)
+            if committed.encode("utf-8") != content:
+                raise ValueError(
+                    f"Commit hooks changed validated {path}; review before pushing"
+                )
         committed_paths = set(
             output(
                 "git", "diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD"
             ).splitlines()
         )
-        if committed_paths != {"pyproject.toml"}:
+        if committed_paths != files:
             raise ValueError(
                 "The commit contains unexpected files; review it before pushing"
             )
@@ -419,6 +423,7 @@ def publish(target: Publication, *, version: str | None) -> None:
     command(*push, "origin", target.branch)
     evidence = (
         "Isolated checks passed:\n"
+        "- `uv lock --check`\n"
         "- `ruff check aiounifi tests script`\n"
         "- `ruff format --check aiounifi tests script`\n"
         "- `mypy aiounifi script/_maintenance.py`\n"

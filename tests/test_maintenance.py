@@ -57,13 +57,17 @@ elif args[:2] == ["pip", "compile"]:
     target = pathlib.Path(args[args.index("--output-file") + 1])
     version = os.environ.get("RESOLVED_VERSION", "2.0")
     target.write_text("".join(f"{name}=={version}\\\\n" for name in source.read_text().splitlines()).replace("\\\\n", "\\n"))
-elif args[0] == "venv":
-    bindir = pathlib.Path(args[-1]) / "bin"
+elif args[:2] == ["lock", "--upgrade"]:
+    pathlib.Path("uv.lock").write_text(f'locked = "{os.environ.get("RESOLVED_VERSION", "2.0")}"\\n')
+elif args[:2] == ["lock", "--check"]:
+    pass
+elif args[0] == "sync":
+    bindir = pathlib.Path(os.environ["UV_PROJECT_ENVIRONMENT"]) / "bin"
     bindir.mkdir(parents=True)
     python = bindir / "python"
     python.write_text('#!/bin/sh\\nprintf "%s\\\\n" "$*" >> "$CHECK_LOG"\\n[ "${CHECK_FAIL:-0}" != 1 ]\\n')
     python.chmod(0o755)
-elif args[:2] != ["pip", "install"]:
+else:
     raise SystemExit(f"Unexpected uv command: {args}")
 """,
         encoding="utf-8",
@@ -97,7 +101,8 @@ elif args[:2] != ["pip", "install"]:
         '[tool.example]\nversion = "keep"\n',
         encoding="utf-8",
     )
-    git("add", "script", "pyproject.toml")
+    (repo / "uv.lock").write_text('locked = "1.0"\n', encoding="utf-8")
+    git("add", "script", "pyproject.toml", "uv.lock")
     git("commit", "-m", "Initial commit")
     subprocess.run(
         ["git", "init", "--bare", str(remote)], check=True, capture_output=True
@@ -144,6 +149,11 @@ def test_version_and_dependencies_published(
     assert "example[extra]>=2.0" in pushed
     assert "example[extra]==2.0" in pushed
     assert '[tool.example]\nversion = "keep"' in pushed
+    lock = subprocess.check_output(
+        ["git", "--git-dir", str(remote), "show", f"bump_to_v{version}:uv.lock"],
+        text=True,
+    )
+    assert lock == 'locked = "2.0"\n'
     assert len(checks.read_text().splitlines()) == 4
     assert any(call[:2] == ["pr", "create"] for call in gh_calls(calls))
 
@@ -283,18 +293,21 @@ def test_existing_remote_branch_is_not_overwritten(
     assert git(repo, "branch", "--show-current") == "master"
 
 
-def test_rejects_partially_staged_manifest(
+@pytest.mark.parametrize("filename", ["pyproject.toml", "uv.lock"])
+def test_rejects_partially_staged_files(
     maintenance_repo: tuple[Path, Path, Path, Path],
+    filename: str,
 ) -> None:
-    """Unvalidated index-only changes cannot enter a publication commit."""
+    """Unvalidated index-only changes in either file cannot enter a commit."""
     repo, _, _, _ = maintenance_repo
-    manifest = repo / "pyproject.toml"
-    manifest.write_text(manifest.read_text() + "# staged\n")
-    git(repo, "add", "pyproject.toml")
-    manifest.write_text(manifest.read_text() + "# unstaged\n")
+    path = repo / filename
+    path.write_text(path.read_text() + "# staged\n")
+    git(repo, "add", filename)
+    path.write_text(path.read_text() + "# unstaged\n")
     result = run_script(repo, "bump_dependencies.sh", "--pr")
     assert result.returncode != 0
     assert "partially staged" in result.stderr
+    assert filename in result.stderr
     assert git(repo, "branch", "--show-current") == "master"
 
 
@@ -360,19 +373,21 @@ def test_failed_checks_do_not_publish(
     assert not any(call[:2] == ["pr", "create"] for call in gh_calls(calls))
 
 
+@pytest.mark.parametrize("filename", ["pyproject.toml", "uv.lock"])
 def test_commit_hook_changes_are_not_pushed(
     maintenance_repo: tuple[Path, Path, Path, Path],
+    filename: str,
 ) -> None:
-    """A hook cannot publish a manifest different from the one validated."""
+    """A hook cannot publish files different from those validated."""
     repo, remote, calls, _ = maintenance_repo
     hook = repo / ".git" / "hooks" / "pre-commit"
     hook.write_text(
-        '#!/bin/sh\necho "# hook change" >> pyproject.toml\ngit add pyproject.toml\n'
+        f'#!/bin/sh\necho "# hook change" >> {filename}\ngit add {filename}\n'
     )
     hook.chmod(0o755)
     result = run_script(repo, "bump_version.sh")
     assert result.returncode != 0
-    assert "changed the validated manifest" in result.stderr
+    assert f"changed validated {filename}" in result.stderr
     remote_branches = subprocess.check_output(
         ["git", "--git-dir", str(remote), "branch", "--list", "bump_to_v104"], text=True
     )

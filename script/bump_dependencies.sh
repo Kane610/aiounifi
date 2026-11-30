@@ -4,6 +4,8 @@ set -eu
 SCRIPT_DIR="$(CDPATH= cd "$(dirname "$0")" && pwd)"
 if command -v uv >/dev/null 2>&1; then
     MAINTENANCE_UV="$(command -v uv)"
+elif [ -x "$SCRIPT_DIR/../.venv/bin/uv" ]; then
+    MAINTENANCE_UV="$SCRIPT_DIR/../.venv/bin/uv"
 elif [ -x "$SCRIPT_DIR/../venv/bin/uv" ]; then
     MAINTENANCE_UV="$SCRIPT_DIR/../venv/bin/uv"
 else

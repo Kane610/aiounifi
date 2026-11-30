@@ -60,15 +60,24 @@ Repository maintenance commands:
 ./script/check.sh                   # Run CI checks in an isolated environment
 ```
 
+Setup installs `uv` for the current user if needed, upgrades the Python 3.13
+installation in this checkout's `.uv-python` directory to the latest patch
+available to that version of `uv`, syncs `.venv` from `uv.lock`, and installs
+the configured pre-commit hooks. It preserves extra packages in an existing
+compatible `.venv` and refuses to replace an environment using another
+interpreter. The hooks use the locked environment for Ruff, mypy, and advisory
+`ty` checks; rerun setup after dependency changes to refresh `.venv`.
+
 Dependency updates select stable direct releases compatible with the minimum
 supported Python. Review the resulting changes, especially major-version
-upgrades. There is no lockfile to refresh.
+upgrades. The dependency updater also refreshes `uv.lock`.
 
 Publishing from an up-to-date default branch creates a new branch and PR.
 Dependency publication can also update the current branch's existing open,
 same-repository PR targeting the default branch. The branch must include both
 the latest default branch and its remote counterpart. Only `pyproject.toml`
-may have uncommitted changes, and partially staged edits must be resolved first.
+and `uv.lock` may have uncommitted changes, and partially staged edits must be
+resolved first.
 
 Version bumps require a clean, up-to-date default branch and increment its
 integer version; pass a higher integer to select a version explicitly, for

@@ -34,9 +34,15 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
-          cache-dependency-path: pyproject.toml
-      - name: Install dependencies
-        run: pip install ".[requirements, requirements-test]"
+          cache-dependency-path: |
+            pyproject.toml
+            uv.lock
+      - name: Install uv
+        run: pip install ".[requirements-dev]"
+      - name: Install locked dependencies
+        run: |
+          uv sync --locked --all-extras --python 3.13
+          echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
       - name: Run ${{ matrix.name }}
         id: check
         run: ${{ matrix.command }}

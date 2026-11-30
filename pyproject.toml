@@ -44,6 +44,7 @@ requirements-test = [
     "ruff==0.17.6",
     "tomlkit==0.15.2",
     "trustme==1.2.1",
+    "ty==0.0.104",
     "types-orjson==3.6.2",
 ]
 requirements-dev = [
