@@ -57,6 +57,7 @@ target/
 # Environments
 .env
 .venv
+.uv-python/
 env/
 venv/
 ENV/

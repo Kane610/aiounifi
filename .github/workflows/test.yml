@@ -17,13 +17,17 @@ jobs:
       matrix:
         include:
           - name: Ruff lint
-            command: ruff check aiounifi tests
+            command: ruff check aiounifi tests script --output-format=github
           - name: Ruff format
-            command: ruff format --check aiounifi tests
+            command: ruff format --check aiounifi tests script
           - name: mypy
-            command: mypy aiounifi
+            command: mypy aiounifi script/_maintenance.py script/check_install.py
+          - name: ty (advisory)
+            command: ty check aiounifi --output-format=github
           - name: pytest
             command: pytest tests --doctest-modules --junitxml=junit/test-results.xml --cov=aiounifi --cov-report=xml --cov-report=html
+          - name: Installed package
+            command: python script/check_install.py
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -34,12 +38,22 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
-          cache-dependency-path: pyproject.toml
-      - name: Install dependencies
-        run: pip install ".[requirements, requirements-test]"
+          cache-dependency-path: |
+            pyproject.toml
+            uv.lock
+      - name: Install uv
+        run: pip install ".[requirements-dev]"
+      - name: Install locked dependencies
+        run: |
+          uv sync --locked --all-extras --python 3.13
+          echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
       - name: Run ${{ matrix.name }}
         id: check
+        continue-on-error: ${{ matrix.name == 'ty (advisory)' }}
         run: ${{ matrix.command }}
+      - name: Report advisory typing failure
+        if: ${{ matrix.name == 'ty (advisory)' && steps.check.outcome == 'failure' }}
+        run: echo "::warning::ty reported diagnostics; this check is advisory. See the check output for details."
       - name: Summarize test results
         if: ${{ !cancelled() && matrix.name == 'pytest' && steps.check.outcome != 'skipped' && steps.check.outcome != '' }}
         run: |

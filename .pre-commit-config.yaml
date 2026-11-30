@@ -1,14 +1,32 @@
 repos:
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.14.10
+  - repo: local
     hooks:
-      - id: ruff
-        args:
-          - --fix
+      - id: uv-lock
+        name: uv lock
+        entry: sh -c 'if [ ! -x .venv/bin/uv ]; then echo "Missing .venv. Run ./script/setup.sh first." >&2; exit 1; fi; .venv/bin/uv lock'
+        language: system
+        files: ^(pyproject\.toml|uv\.lock)$
+        pass_filenames: false
+      - id: ruff-check
+        name: ruff check
+        entry: sh -c 'if [ ! -x .venv/bin/python ]; then echo "Missing .venv. Run ./script/setup.sh first." >&2; exit 1; fi; .venv/bin/python -m ruff check --fix aiounifi tests script'
+        language: system
+        types_or: [python, pyi]
+        pass_filenames: false
       - id: ruff-format
-  - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: v1.19.1
-    hooks:
+        name: ruff format
+        entry: sh -c 'if [ ! -x .venv/bin/python ]; then echo "Missing .venv. Run ./script/setup.sh first." >&2; exit 1; fi; .venv/bin/python -m ruff format aiounifi tests script'
+        language: system
+        types_or: [python, pyi]
+        pass_filenames: false
       - id: mypy
-        additional_dependencies: ["aiohttp==3.12.15", "orjson==3.11.1", "segno==1.6.6"]
-        exclude: ^tests/
+        name: mypy
+        entry: sh -c 'if [ ! -x .venv/bin/python ]; then echo "Missing .venv. Run ./script/setup.sh first." >&2; exit 1; fi; .venv/bin/python -m mypy aiounifi script/_maintenance.py script/check_install.py'
+        language: system
+        pass_filenames: false
+      - id: ty
+        name: ty (advisory)
+        entry: sh -c 'if [ ! -x .venv/bin/python ]; then echo "Missing .venv. Run ./script/setup.sh first." >&2; exit 1; fi; .venv/bin/python -m ty check aiounifi --exit-zero'
+        language: system
+        pass_filenames: false
+        verbose: true

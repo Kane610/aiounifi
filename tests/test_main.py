@@ -215,3 +215,21 @@ def test_cli_script_guard(
 
     with patch.object(asyncio, "run", side_effect=run_side_effect):
         run_path(cli.__file__, run_name="__main__")
+
+
+def test_console_entry_point(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pass console arguments to the asynchronous client."""
+    monkeypatch.setattr(sys, "argv", ["aiounifi", "host", "--api-key", "key"])
+
+    def close_coroutine(coroutine: object) -> None:
+        coroutine.close()  # type: ignore[attr-defined]
+
+    with (
+        patch.object(cli, "main", new_callable=AsyncMock) as main,
+        patch.object(cli.asyncio, "run", side_effect=close_coroutine),
+    ):
+        cli.cli()
+
+    main.assert_called_once_with(
+        host="host", username="", password="", port=8443, site="default", api_key="key"
+    )

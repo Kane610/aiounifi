@@ -36,16 +36,20 @@ requirements = [
 requirements-test = [
     "aioresponses==0.7.9",
     "mypy==2.4.1",
+    "packaging==26.3",
     "pytest==9.2.0",
     "pytest-aiohttp==1.1.1",
     "pytest-asyncio==1.5.0",
     "pytest-cov==7.1.0",
     "ruff==0.17.6",
+    "tomlkit==0.15.2",
     "trustme==1.2.1",
+    "ty==0.0.104",
     "types-orjson==3.6.2",
 ]
 requirements-dev = [
-    "pre-commit==4.7.0"
+    "pre-commit==4.7.0",
+    "uv==0.13.6",
 ]
 
 [project.urls]
@@ -54,7 +58,7 @@ requirements-dev = [
 "Forum" = "https://community.home-assistant.io/t/unifi-network-integration-official-thread/"
 
 [project.scripts]
-aiounifi = "aiounifi.__main__:main"
+aiounifi = "aiounifi.__main__:cli"
 
 [tool.coverage.report]
 fail_under = 100

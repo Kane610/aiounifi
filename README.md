@@ -50,6 +50,46 @@ aiounifi 10.0.0.1 -p 443 -k <api-key>
 
 ## Publishing
 
+Repository maintenance commands:
+
+```sh
+./script/setup.sh
+./script/bump_dependencies.sh       # Update direct dependencies locally
+./script/bump_dependencies.sh --pr  # Validate and publish dependency updates
+./script/bump_version.sh           # Update dependencies and open a release PR
+./script/check.sh                   # Run CI checks in an isolated environment
+uv run --locked python script/check_install.py  # Check the built wheel and CLI
+```
+
+Setup installs `uv` for the current user if needed, upgrades the Python 3.13
+installation in this checkout's `.uv-python` directory to the latest patch
+available to that version of `uv`, syncs `.venv` from `uv.lock`, and installs
+the configured pre-commit hooks. It preserves extra packages in an existing
+compatible `.venv` and refuses to replace an environment using another
+interpreter. The hooks use the locked environment for Ruff, mypy, and advisory
+`ty` checks; rerun setup after dependency changes to refresh `.venv`.
+CI also reports `ty` diagnostics as an advisory check. The installed-package
+check builds a wheel in a temporary copy and tests it in a separate environment.
+
+Dependency updates select stable direct releases compatible with the minimum
+supported Python. Review the resulting changes, especially major-version
+upgrades. The dependency updater also refreshes `uv.lock`.
+
+Publishing from an up-to-date default branch creates a new branch and PR.
+Dependency publication can also update the current branch's existing open,
+same-repository PR targeting the default branch. The branch must include both
+the latest default branch and its remote counterpart. Only `pyproject.toml`
+and `uv.lock` may have uncommitted changes, and partially staged edits must be
+resolved first.
+
+Version bumps require a clean, up-to-date default branch and increment its
+integer version; pass a higher integer to select a version explicitly, for
+example `./script/bump_version.sh 105`. All publication modes run CI checks
+before committing or pushing. They require Python 3.13 or newer, `uv`, Git,
+and an authenticated GitHub CLI, with `origin` pointing to the GitHub
+repository. If a step fails, completed changes remain in place for inspection.
+Creating a PR does not publish a release or upload to PyPI.
+
 The GitHub release workflow publishes to PyPI using Trusted Publishing and
 generates PEP 740 publish attestations for each distribution.
 
