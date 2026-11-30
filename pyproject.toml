@@ -42,7 +42,7 @@ requirements-test = [
     "pytest-asyncio==1.5.0",
     "pytest-cov==7.1.0",
     "ruff==0.17.6",
-    "tomlkit==0.15.2",
+    "tomlkit==0.15.3",
     "trustme==1.2.1",
     "ty==0.0.104",
     "types-orjson==3.6.2",
