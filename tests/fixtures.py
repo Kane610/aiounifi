@@ -2,6 +2,8 @@
 
 from typing import Any
 
+TOTP_SECRET = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+
 LOGIN_UNIFIOS_JSON_RESPONSE = {
     "unique_id": "868d288b-a642-4209-a768-8425498fa928",
     "username": "Testing1",

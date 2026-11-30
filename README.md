@@ -48,6 +48,13 @@ Try it from the command line:
 aiounifi 10.0.0.1 -p 443 -k <api-key>
 ```
 
+## Two-factor authentication
+
+When using `Configuration.totp_secret`, pyotp 2.12.2 and later require a
+Base32 secret of at least 112 bits after decoding. Previously accepted shorter
+secrets will fail during 2FA login; reconfigure 2FA on the controller to obtain
+a compliant secret.
+
 ## Publishing
 
 Repository maintenance commands:

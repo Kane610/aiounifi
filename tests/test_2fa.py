@@ -19,9 +19,7 @@ from aiounifi.errors import (
 )
 from aiounifi.models.configuration import Configuration
 
-from .fixtures import LOGIN_UNIFIOS_JSON_RESPONSE
-
-TOTP_SECRET = "JBSWY3DPEHPK3PXP"
+from .fixtures import LOGIN_UNIFIOS_JSON_RESPONSE, TOTP_SECRET
 
 LOCAL_2FA_ERROR_RESPONSE = {
     "meta": {"msg": "api.err.Ubic2faTokenRequired", "rc": "error"},

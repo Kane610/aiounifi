@@ -35,7 +35,7 @@ from aiounifi.models.api import ApiRequest, ApiRequestV2
 from aiounifi.models.configuration import Configuration
 from aiounifi.models.wlan import WlanChangePasswordRequest
 
-from .fixtures import LOGIN_UNIFIOS_JSON_RESPONSE, SITE_RESPONSE
+from .fixtures import LOGIN_UNIFIOS_JSON_RESPONSE, SITE_RESPONSE, TOTP_SECRET
 
 EMPTY_RESPONSE = {"meta": {"rc": "ok"}, "data": []}
 
@@ -1247,7 +1247,7 @@ async def test_login_2fa_failure(mock_aioresponse, unifi_controller):
 async def test_login_2fa_success_after_error(mock_aioresponse, unifi_controller):
     """Test login with correct 2FA after initial error succeeds and sets headers."""
     # Ensure totp_secret is set for 2FA retry
-    unifi_controller.connectivity.config.totp_secret = "JBSWY3DPEHPK3PXP"
+    unifi_controller.connectivity.config.totp_secret = TOTP_SECRET
     # First response triggers 2FA
     mock_aioresponse.post(
         "https://host:8443/api/login",
