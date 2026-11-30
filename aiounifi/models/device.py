@@ -737,7 +737,7 @@ class HardwareCapability(enum.IntFlag):
     """Enumeration representing hardware capabilities."""
 
     LED_RING = 2
-    PWM_LED = 0x4000
+    PWM_LED = 16384
 
 
 @dataclass
