@@ -371,6 +371,22 @@ class TypedDeviceTemperature(TypedDict):
     value: float
 
 
+class TypedDeviceUplinkMloLink(TypedDict):
+    """Device wireless uplink MLO link type definition."""
+
+    channel: int
+    name: str
+    radio: str
+    rssi: int
+    rx_bytes: int
+    rx_packets: int
+    rx_rate: int
+    signal: int
+    tx_bytes: int
+    tx_packets: int
+    tx_rate: int
+
+
 class TypedDeviceUplink(TypedDict):
     """Device uplink type definition."""
 
@@ -380,6 +396,7 @@ class TypedDeviceUplink(TypedDict):
     max_speed: int
     max_vlan: int
     media: str
+    mlo_links: NotRequired[list[TypedDeviceUplinkMloLink]]
     name: str
     netmask: str
     num_port: int
@@ -389,12 +406,14 @@ class TypedDeviceUplink(TypedDict):
     rx_errors: int
     rx_multicast: int
     rx_packets: int
+    rx_rate: NotRequired[int]
     speed: int
     tx_bytes: int
     tx_bytes_r: int
     tx_dropped: int
     tx_errors: int
     tx_packets: int
+    tx_rate: NotRequired[int]
     type: str
     up: bool
     uplink_mac: str
@@ -1349,6 +1368,24 @@ class Device(ApiItem):
     def uplink_depth(self) -> int | None:
         """Hops to gateway."""
         return self.raw.get("uplink_depth")
+
+    @property
+    def uplink_mlo_links(self) -> list[TypedDeviceUplinkMloLink] | None:
+        """Active Wi-Fi 7 MLO links of a wireless uplink."""
+        uplink = cast(TypedDeviceUplink | None, self.raw.get("uplink"))
+        return uplink.get("mlo_links") if uplink else None
+
+    @property
+    def uplink_rx_rate(self) -> int | None:
+        """Receive link rate of a wireless uplink in kbit/s."""
+        uplink = cast(TypedDeviceUplink | None, self.raw.get("uplink"))
+        return uplink.get("rx_rate") if uplink else None
+
+    @property
+    def uplink_tx_rate(self) -> int | None:
+        """Transmit link rate of a wireless uplink in kbit/s."""
+        uplink = cast(TypedDeviceUplink | None, self.raw.get("uplink"))
+        return uplink.get("tx_rate") if uplink else None
 
     @property
     def uptime(self) -> int:

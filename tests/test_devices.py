@@ -1917,6 +1917,88 @@ async def test_wan_interface_is_uplink(unifi_controller: Controller) -> None:
     assert device.wan2["is_uplink"] is False
 
 
+WIRELESS_UPLINK = {
+    "type": "wireless",
+    "uplink_mac": "80:2a:a8:00:01:02",
+    "rx_rate": 3422800,
+    "tx_rate": 3314800,
+    "mlo_links": [
+        {
+            "channel": 49,
+            "name": "vwiresta1",
+            "radio": "6e",
+            "rssi": 60,
+            "rx_bytes": 6544901553,
+            "rx_packets": 4384851,
+            "rx_rate": 2882400,
+            "signal": -35,
+            "tx_bytes": 40974862,
+            "tx_packets": 505203,
+            "tx_rate": 2594200,
+        },
+        {
+            "channel": 157,
+            "name": "vwiresta0",
+            "radio": "na",
+            "rssi": 59,
+            "rx_bytes": 2107812401,
+            "rx_packets": 1428859,
+            "rx_rate": 540400,
+            "signal": -33,
+            "tx_bytes": 26366310,
+            "tx_packets": 320200,
+            "tx_rate": 720600,
+        },
+    ],
+}
+
+
+@pytest.mark.parametrize(
+    ("device_payload"),
+    [[ACCESS_POINT_AC_PRO | {"uplink": WIRELESS_UPLINK}]],
+)
+@pytest.mark.usefixtures("_mock_endpoints")
+async def test_wireless_uplink(unifi_controller: Controller) -> None:
+    """Test link rates and MLO links of a wireless uplink."""
+    await unifi_controller.devices.update()
+    device = next(iter(unifi_controller.devices.values()))
+
+    assert device.uplink_rx_rate == 3422800
+    assert device.uplink_tx_rate == 3314800
+    assert device.uplink_mlo_links is not None
+    assert [link["radio"] for link in device.uplink_mlo_links] == ["6e", "na"]
+    assert device.uplink_mlo_links[0]["rx_rate"] == 2882400
+
+
+@pytest.mark.parametrize(
+    ("device_payload"),
+    [
+        pytest.param([ACCESS_POINT_AC_PRO], id="wired uplink"),
+        pytest.param(
+            [
+                ACCESS_POINT_AC_PRO
+                | {"uplink": {"type": "wireless", "uplink_mac": "80:2a:a8:00:01:02"}}
+            ],
+            id="wireless uplink without rates or MLO",
+        ),
+        pytest.param(
+            [{k: v for k, v in ACCESS_POINT_AC_PRO.items() if k != "uplink"}],
+            id="no uplink",
+        ),
+        pytest.param([ACCESS_POINT_AC_PRO | {"uplink": None}], id="null uplink"),
+    ],
+)
+@pytest.mark.usefixtures("_mock_endpoints")
+async def test_no_wireless_uplink_data(unifi_controller: Controller) -> None:
+    """Test wireless uplink properties when the device reports no such data."""
+    await unifi_controller.devices.update()
+    device = next(iter(unifi_controller.devices.values()))
+
+    assert device.uplink_rx_rate is None
+    assert device.uplink_tx_rate is None
+    assert device.uplink_mlo_links is None
+
+
 @pytest.mark.parametrize(("device_payload"), [[GATEWAY_USG3]])
 @pytest.mark.usefixtures("_mock_endpoints")
 async def test_wan_status(unifi_controller: Controller) -> None:
