@@ -49,7 +49,7 @@ requirements-test = [
 ]
 requirements-dev = [
     "prek==0.5.12",
-    "uv==0.13.10",
+    "uv==0.13.12",
 ]
 
 [project.urls]
