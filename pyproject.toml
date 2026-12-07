@@ -30,7 +30,7 @@ dependencies    = [
 requirements = [
     "aiohttp==3.14.5",
     "orjson==3.13.0",
-    "pyotp==2.12.2",
+    "pyotp==2.12.4",
     "segno==1.6.6",
 ]
 requirements-test = [
@@ -48,8 +48,8 @@ requirements-test = [
     "types-orjson==3.6.2",
 ]
 requirements-dev = [
-    "prek==0.5.12",
-    "uv==0.13.10",
+    "prek==0.6.1",
+    "uv==0.13.13",
 ]
 
 [project.urls]
