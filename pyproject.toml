@@ -48,7 +48,7 @@ requirements-test = [
     "types-orjson==3.6.2",
 ]
 requirements-dev = [
-    "prek==0.5.12",
+    "prek==0.6.1",
     "uv==0.13.10",
 ]
 
