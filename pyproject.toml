@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name        = "aiounifi"
-version     = "104"
+version     = "105"
 license     = {text = "MIT"}
 description = "Python library for communicating with UniFi Network Controller API"
 readme      = "README.md"
@@ -44,7 +44,7 @@ requirements-test = [
     "ruff==0.17.6",
     "tomlkit==0.15.3",
     "trustme==1.2.1",
-    "ty==1.2.0",
+    "ty==1.3.0",
     "types-orjson==3.6.2",
 ]
 requirements-dev = [
