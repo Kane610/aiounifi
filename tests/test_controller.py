@@ -18,6 +18,7 @@ from aiounifi import (
     AiounifiException,
     ApplicationNotReady,
     BadGateway,
+    CertificateError,
     EndpointNotFound,
     Forbidden,
     LoginRequired,
@@ -720,8 +721,9 @@ async def test_check_unifi_os_keeps_known_path(mock_aioresponse, unifi_controlle
     """Verify a failed check does not move requests away from UniFi OS paths."""
     unifi_controller.connectivity.is_unifi_os = True
     mock_aioresponse.get("https://host:8443", exception=client_exceptions.ClientError)
-    with pytest.raises(RequestError):
+    with pytest.raises(RequestError) as exc_info:
         await unifi_controller.connectivity.check_unifi_os()
+    assert type(exc_info.value) is RequestError
     assert unifi_controller.connectivity.is_unifi_os is True
 
 
@@ -1075,6 +1077,41 @@ async def test_handle_unsupported_events(
     unifi_controller.ws_state_callback.assert_not_called()
 
     assert len(unifi_controller.clients.items()) == 0
+
+
+@pytest.mark.parametrize("network_api", [False, True], ids=["login", "network"])
+@pytest.mark.parametrize("trusted", [False, True], ids=["untrusted", "mismatch"])
+async def test_certificate_error(
+    aiohttp_server, network_api: bool, trusted: bool
+) -> None:
+    """Both APIs distinguish verification failures from other request errors."""
+    ca = trustme.CA()
+    server_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ca.issue_server_cert("other.invalid" if trusted else "127.0.0.1").configure_cert(
+        server_context
+    )
+    server = await aiohttp_server(web.Application(), ssl=server_context)
+    client_context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    if trusted:
+        ca.configure_trust(client_context)
+
+    async with ClientSession() as session:
+        controller = Controller(
+            Configuration(
+                session,
+                host=server.host,
+                port=server.port,
+                ssl_context=client_context,
+                api_key="test",
+            )
+        )
+        request = controller.network.get_info if network_api else controller.login
+        with pytest.raises(RequestError, match="Error requesting data") as exc_info:
+            await request()
+        assert isinstance(
+            exc_info.value.__cause__, client_exceptions.ClientConnectorCertificateError
+        )
+        assert isinstance(exc_info.value, CertificateError)
 
 
 async def test_websocket(aiohttp_server, caplog: pytest.LogCaptureFixture) -> None:

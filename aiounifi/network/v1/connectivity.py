@@ -37,7 +37,7 @@ from typing import TYPE_CHECKING, cast
 from aiohttp import client_exceptions
 import orjson
 
-from ...errors import NetworkApiError, RequestError
+from ...errors import CertificateError, NetworkApiError, RequestError
 from .errors import (
     V1AuthenticationRateLimitError,
     V1BadGateway,
@@ -138,6 +138,10 @@ class Connectivity:
                     ssl=self.config.ssl_context,
                 ) as response:
                     raw = await response.read()
+            except client_exceptions.ClientConnectorCertificateError as err:
+                raise CertificateError(
+                    f"Error requesting data from {url}: {err}"
+                ) from err
             except client_exceptions.ClientError as err:
                 raise RequestError(f"Error requesting data from {url}: {err}") from None
 
