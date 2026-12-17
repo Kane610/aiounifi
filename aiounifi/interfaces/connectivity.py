@@ -21,6 +21,7 @@ from ..errors import (
     ApplicationNotReady,
     AuthenticationRateLimitError,
     BadGateway,
+    CertificateError,
     EndpointNotFound,
     Forbidden,
     LoginRequired,
@@ -194,6 +195,7 @@ class Connectivity:
             ApplicationNotReady: If the host answers without JSON while starting.
             TwoFaTokenRequired: If MFA is required and cannot be completed.
             ResponseError: If the login fails with an error status.
+            CertificateError: If the server's TLS certificate cannot be verified.
             RequestError: For network errors or invalid JSON.
             AiounifiException: For other login errors.
 
@@ -631,6 +633,7 @@ class Connectivity:
             ResponseError: For 404, 429, or invalid responses.
             BadGateway: For 502 Bad Gateway.
             ServiceUnavailable: For 503 Service Unavailable.
+            CertificateError: If the server's TLS certificate cannot be verified.
             RequestError: For other 5xx responses and network or client errors.
             AuthenticationRateLimitError: For 429 rate limit errors with specific code.
 
@@ -671,6 +674,8 @@ class Connectivity:
 
                 bytes_data = await res.read()
 
+        except client_exceptions.ClientConnectorCertificateError as err:
+            raise CertificateError(f"Error requesting data from {url}: {err}") from err
         except client_exceptions.ClientError as err:
             raise RequestError(f"Error requesting data from {url}: {err}") from None
 

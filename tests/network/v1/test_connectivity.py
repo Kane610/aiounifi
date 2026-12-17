@@ -293,8 +293,9 @@ async def test_transport_error_becomes_request_error(
         f"{BASE_URL}/v1/info", exception=aiohttp.ClientConnectionError("boom")
     )
 
-    with pytest.raises(RequestError, match="Error requesting data"):
+    with pytest.raises(RequestError, match="Error requesting data") as exc_info:
         await network_client.get_info()
+    assert type(exc_info.value) is RequestError
 
 
 async def test_non_json_success_body(

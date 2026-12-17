@@ -12,6 +12,10 @@ class RequestError(AiounifiException):
     """
 
 
+class CertificateError(RequestError):
+    """The server's TLS certificate could not be verified."""
+
+
 class ResponseError(AiounifiException):
     """Invalid response."""
 
