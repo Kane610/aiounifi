@@ -52,6 +52,15 @@ class TypedWlan(TypedDict):
     x_passphrase: NotRequired[str]
 
 
+@dataclass(frozen=True, kw_only=True)
+class WlanInventory:
+    """WLAN IDs from one list response, independent of the handler cache."""
+
+    ids: frozenset[str]
+    complete: bool
+    """True for a nonempty list of usable WLANs with distinct IDs."""
+
+
 @dataclass
 class WlanListRequest(ApiRequest):
     """Request object for wlan list."""

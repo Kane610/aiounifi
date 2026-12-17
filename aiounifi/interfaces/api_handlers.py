@@ -97,7 +97,6 @@ class APIHandler(SubscriptionHandler, Generic[ApiItemT]):
         if message_filter := self.process_messages + self.remove_messages:
             controller.messages.subscribe(self.process_message, message_filter)
 
-    @final
     async def update(self) -> None:
         """Refresh data."""
         raw = await self.controller.request(self.api_request)
