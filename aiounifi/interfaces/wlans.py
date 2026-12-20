@@ -1,20 +1,19 @@
 """WLANs as part of a UniFi network."""
 
-from typing import override
+from typing import Any, override
 
 from ..models.api import TypedApiResponse
 from ..models.message import MessageKey
 from ..models.wlan import (
     Wlan,
     WlanEnableRequest,
-    WlanInventory,
     WlanListRequest,
     wlan_qr_code,
 )
-from .api_handlers import APIHandler
+from .api_handlers import InventoryAPIHandler
 
 
-class Wlans(APIHandler[Wlan]):
+class Wlans(InventoryAPIHandler[Wlan]):
     """Represents WLAN configurations."""
 
     obj_id_key = "_id"
@@ -24,43 +23,9 @@ class Wlans(APIHandler[Wlan]):
     api_request = WlanListRequest.create()
 
     @override
-    async def update(self) -> None:
-        """Refresh usable WLANs without evicting cached entries."""
-        await self._refresh()
-
-    async def update_inventory(self) -> WlanInventory:
-        """Refresh the cache and report only IDs seen in this response.
-
-        Valid rows are applied even if the list is incomplete. Request errors
-        propagate rather than returning an inventory from cached data.
-        """
-        ids: set[str] = set()
-        row_count = await self._refresh(ids)
-        return WlanInventory(
-            ids=frozenset(ids), complete=bool(ids) and len(ids) == row_count
-        )
-
-    async def _refresh(self, ids: set[str] | None = None) -> int:
-        """Cache usable WLANs and return the row count before filtering."""
-        response = await self.controller.request(self.api_request)
-        rows = response.get("data")
-        if not isinstance(rows, list):
-            return 0
-
-        for row in rows:
-            if (
-                not isinstance(row, dict)
-                or not isinstance(wlan_id := row.get("_id"), str)
-                or not wlan_id.strip()
-                or not isinstance(row.get("name"), str)
-                or not isinstance(row.get("enabled"), bool)
-            ):
-                continue
-            self.process_item(row)
-            if ids is not None:
-                ids.add(wlan_id)
-
-        return len(rows)
+    def _valid_item(self, raw: dict[str, Any]) -> bool:
+        """Check fields required for WLAN inventory."""
+        return isinstance(raw.get("name"), str) and isinstance(raw.get("enabled"), bool)
 
     async def enable(self, wlan: Wlan) -> TypedApiResponse:
         """Block client from controller."""

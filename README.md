@@ -48,7 +48,11 @@ Try it from the command line:
 aiounifi 10.0.0.1 -p 443 -k <api-key>
 ```
 
-## WLAN inventory
+## Fresh inventory
+
+Handlers that inherit from `InventoryAPIHandler` validate list responses and
+provide `update_inventory()`. Each defines `_valid_item()` for its required
+fields. Currently only WLANs opt in. WebSocket processing is unchanged.
 
 `await controller.wlans.update()` refreshes the legacy WLAN cache. It skips
 malformed records and keeps previously known WLANs that are absent from the
