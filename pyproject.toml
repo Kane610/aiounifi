@@ -35,21 +35,21 @@ requirements = [
 ]
 requirements-test = [
     "aioresponses==0.7.9",
-    "mypy==2.4.1",
+    "mypy==2.5.0",
     "packaging==26.4",
     "pytest==9.2.0",
     "pytest-aiohttp==1.1.1",
     "pytest-asyncio==1.5.0",
     "pytest-cov==7.1.0",
-    "ruff==0.17.7",
+    "ruff==0.17.8",
     "tomlkit==0.15.3",
     "trustme==1.2.1",
-    "ty==1.4.0",
+    "ty==1.5.0",
     "types-orjson==3.6.2",
 ]
 requirements-dev = [
     "prek==0.6.1",
-    "uv==0.13.15",
+    "uv==0.14.0",
 ]
 
 [project.urls]
