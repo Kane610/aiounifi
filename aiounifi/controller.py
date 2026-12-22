@@ -6,6 +6,7 @@ from functools import cached_property
 import logging
 from typing import TYPE_CHECKING
 
+from .console import Console
 from .interfaces.clients import Clients
 from .interfaces.clients_all import ClientsAll
 from .interfaces.connectivity import Connectivity
@@ -66,6 +67,11 @@ class Controller:
         self.traffic_routes = TrafficRoutes(self)
         self.vouchers = Vouchers(self)
         self.wlans = Wlans(self)
+
+    @cached_property
+    def console(self) -> Console:
+        """Client of the UniFi OS console API, authenticated with an API key."""
+        return Console(self.connectivity.config)
 
     @cached_property
     def network(self) -> ApiClient:
