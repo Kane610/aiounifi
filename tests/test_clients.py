@@ -190,6 +190,28 @@ async def test_client_commands(
     assert unifi_called_with("post", "/api/s/default/cmd/stamgr", json=command)
 
 
+@pytest.mark.parametrize(
+    ("is_unifi_os", "path"),
+    [
+        (False, "/v2/api/site/default"),
+        (True, "/proxy/network/v2/api/site/default"),
+    ],
+)
+async def test_client_wake(
+    mock_aioresponse: aioresponses,
+    unifi_controller: Controller,
+    unifi_called_with: Callable[[str, str, dict[str, Any]], bool],
+    path: str,
+) -> None:
+    """Test waking a client."""
+    path += "/wake-on-lan/00:00:00:00:00:01"
+    mock_aioresponse.post(
+        f"https://host:8443{path}", body=b"", content_type="application/octet-stream"
+    )
+    assert await unifi_controller.clients.wake("00:00:00:00:00:01") == {}
+    assert unifi_called_with("post", path, json={})
+
+
 async def test_client_websocket(
     unifi_controller: Controller, new_ws_data_fn: Callable[[dict[str, Any]], None]
 ) -> None:
