@@ -2,7 +2,7 @@
 
 from typing import Any, override
 
-from ..models.api import TypedApiResponse
+from ..models.api import ApiInventory, TypedApiResponse
 from ..models.message import MessageKey
 from ..models.wlan import (
     Wlan,
@@ -10,10 +10,10 @@ from ..models.wlan import (
     WlanListRequest,
     wlan_qr_code,
 )
-from .api_handlers import InventoryAPIHandler
+from .api_handlers import APIHandler
 
 
-class Wlans(InventoryAPIHandler[Wlan]):
+class Wlans(APIHandler[Wlan]):
     """Represents WLAN configurations."""
 
     obj_id_key = "_id"
@@ -23,7 +23,16 @@ class Wlans(InventoryAPIHandler[Wlan]):
     api_request = WlanListRequest.create()
 
     @override
-    def _valid_item(self, raw: dict[str, Any]) -> bool:
+    async def update(self) -> None:
+        """Refresh usable WLANs without collecting IDs."""
+        await self._refresh_list(self._valid_item)
+
+    async def update_inventory(self) -> ApiInventory:
+        """Refresh WLANs and report only IDs listed in this response."""
+        return await self._update_inventory(self._valid_item)
+
+    @staticmethod
+    def _valid_item(raw: dict[str, Any]) -> bool:
         """Check fields required for WLAN inventory."""
         return isinstance(raw.get("name"), str) and isinstance(raw.get("enabled"), bool)
 

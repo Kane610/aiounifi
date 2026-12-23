@@ -50,9 +50,9 @@ aiounifi 10.0.0.1 -p 443 -k <api-key>
 
 ## Fresh inventory
 
-Handlers that inherit from `InventoryAPIHandler` validate list responses and
-provide `update_inventory()`. Each defines `_valid_item()` for its required
-fields. Currently only WLANs opt in. WebSocket processing is unchanged.
+Only handlers for full-list endpoints can opt in to validated inventory
+refreshes. Currently only WLANs provide `update_inventory()`. Partial updates
+and WebSocket messages still merge into the cache as before.
 
 `await controller.wlans.update()` refreshes the legacy WLAN cache. It skips
 malformed records and keeps previously known WLANs that are absent from the
