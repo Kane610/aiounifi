@@ -12,19 +12,17 @@ from aiounifi.controller import Controller
 from aiounifi.models.backup import ConsoleBackupRequest, NetworkBackupRequest
 
 
-@pytest.mark.parametrize("is_unifi_os", [True, False])
 @pytest.mark.asyncio
 async def test_console_backup_request(
     mock_aioresponse: aioresponses,
     unifi_controller: Controller,
     unifi_called_with: Callable[..., bool],
-    is_unifi_os: bool,
 ) -> None:
     """Test console backup is addressed to the console, outside of the proxy."""
     mock_aioresponse.post(
         "https://host:8443/api/backup/now?destination=local", status=204
     )
-    unifi_controller.connectivity.is_unifi_os = is_unifi_os
+    unifi_controller.connectivity.is_unifi_os = True
     await unifi_controller.request(ConsoleBackupRequest.create())
     assert unifi_called_with("post", "/api/backup/now")
 

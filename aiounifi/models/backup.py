@@ -14,6 +14,8 @@ class ConsoleBackupRequest(ApiRequest):
     applications. It is created on the console itself, not on the
     UniFi Network application behind /proxy/network, and needs a user with
     the Super Admin role.
+
+    UniFi OS only, classic controllers do not have this endpoint.
     """
 
     @classmethod

@@ -27,6 +27,8 @@ class Backups:
 
         Stored in the console's local storage. Requires a Super Admin account,
         other accounts are refused with `Forbidden`.
+
+        UniFi OS only. On classic controllers use `create_network_backup`.
         """
         await self.controller.request(ConsoleBackupRequest.create())
 
