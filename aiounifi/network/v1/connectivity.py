@@ -34,10 +34,10 @@ from http import HTTPStatus
 import logging
 from typing import TYPE_CHECKING, cast
 
-from aiohttp import client_exceptions
 import orjson
 
-from ...errors import CertificateError, NetworkApiError, RequestError
+from ... import http
+from ...errors import NetworkApiError, RequestError
 from .errors import (
     V1AuthenticationRateLimitError,
     V1BadGateway,
@@ -128,22 +128,15 @@ class Connectivity:
         )
 
         for attempt in range(self.bad_gateway_retries + 1):
-            try:
-                async with self.config.session.request(
-                    api_request.method,
-                    url,
-                    params=api_request.params,
-                    data=body,
-                    headers=headers,
-                    ssl=self.config.ssl_context,
-                ) as response:
-                    raw = await response.read()
-            except client_exceptions.ClientConnectorCertificateError as err:
-                raise CertificateError(
-                    f"Error requesting data from {url}: {err}"
-                ) from err
-            except client_exceptions.ClientError as err:
-                raise RequestError(f"Error requesting data from {url}: {err}") from None
+            response = await http.request(
+                self.config,
+                api_request.method,
+                url,
+                params=api_request.params,
+                data=body,
+                headers=headers,
+            )
+            raw = response.body
 
             if (
                 response.status != HTTPStatus.BAD_GATEWAY
