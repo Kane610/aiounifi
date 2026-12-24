@@ -6,6 +6,7 @@ from functools import cached_property
 import logging
 from typing import TYPE_CHECKING
 
+from .interfaces.backups import Backups
 from .interfaces.clients import Clients
 from .interfaces.clients_all import ClientsAll
 from .interfaces.connectivity import Connectivity
@@ -47,6 +48,7 @@ class Controller:
         self.messages = MessageHandler(self)
         self.events = EventHandler(self)
 
+        self.backups = Backups(self)
         self.clients = Clients(self)
         self.clients_all = ClientsAll(self)
         self.devices = Devices(self)
