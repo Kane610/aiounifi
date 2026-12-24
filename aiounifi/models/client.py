@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import Self, TypedDict, cast
 
-from .api import ApiItem, ApiRequest
+from .api import ApiItem, ApiRequest, ApiRequestV2
 
 
 class TypedClient(TypedDict):
@@ -168,6 +168,19 @@ class ClientRemoveRequest(ApiRequest):
                 "macs": macs,
             },
         )
+
+
+@dataclass
+class ClientWakeRequest(ApiRequestV2):
+    """Request object for waking a wired client with Wake-on-LAN.
+
+    Requires UniFi Network 11.1 or later.
+    """
+
+    @classmethod
+    def create(cls, mac: str) -> Self:
+        """Create client wake request."""
+        return cls(method="post", path=f"/wake-on-lan/{mac}", data={})
 
 
 class Client(ApiItem):

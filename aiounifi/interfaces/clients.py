@@ -7,6 +7,7 @@ from ..models.client import (
     ClientListRequest,
     ClientReconnectRequest,
     ClientRemoveRequest,
+    ClientWakeRequest,
 )
 from ..models.message import MessageKey
 from .api_handlers import APIHandler
@@ -38,3 +39,7 @@ class Clients(APIHandler[Client]):
     async def remove_clients(self, macs: list[str]) -> TypedApiResponse:
         """Make controller forget provided clients."""
         return await self.controller.request(ClientRemoveRequest.create(macs))
+
+    async def wake(self, mac: str) -> TypedApiResponse:
+        """Wake a wired client with a magic packet sent by the gateway."""
+        return await self.controller.request(ClientWakeRequest.create(mac))
