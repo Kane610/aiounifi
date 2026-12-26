@@ -31,6 +31,15 @@ class TypedApiResponse(TypedDict, total=False):
     data: list[dict[str, Any]]
 
 
+@dataclass(frozen=True, kw_only=True)
+class ApiInventory:
+    """IDs from one list response, independent of the handler cache."""
+
+    ids: frozenset[str]
+    complete: bool
+    """True for a nonempty list of usable items with distinct IDs."""
+
+
 @dataclass
 class ApiRequest:
     """Data class with required properties of a request."""

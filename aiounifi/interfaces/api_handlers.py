@@ -5,9 +5,9 @@ from __future__ import annotations
 from abc import ABC
 from collections.abc import Callable, ItemsView, Iterator, ValuesView
 import enum
-from typing import TYPE_CHECKING, Any, Generic, cast, final
+from typing import TYPE_CHECKING, Any, Generic, cast, final, override
 
-from ..models.api import ApiItemT, ApiRequest
+from ..models.api import ApiInventory, ApiItemT, ApiRequest
 
 if TYPE_CHECKING:
     from ..controller import Controller
@@ -97,7 +97,6 @@ class APIHandler(SubscriptionHandler, Generic[ApiItemT]):
         if message_filter := self.process_messages + self.remove_messages:
             controller.messages.subscribe(self.process_message, message_filter)
 
-    @final
     async def update(self) -> None:
         """Refresh data."""
         raw = await self.controller.request(self.api_request)
@@ -136,6 +135,10 @@ class APIHandler(SubscriptionHandler, Generic[ApiItemT]):
         if (obj_id := self._obj_id_from_raw(raw)) is None:
             return
 
+        self._store_item(obj_id, raw)
+
+    def _store_item(self, obj_id: str, raw: dict[str, Any]) -> None:
+        """Cache an identified item and notify subscribers."""
         obj_is_known = obj_id in self._items
         self._items[obj_id] = self.item_cls(raw)
 
@@ -183,3 +186,43 @@ class APIHandler(SubscriptionHandler, Generic[ApiItemT]):
     def __iter__(self) -> Iterator[str]:
         """Allow iterate over items."""
         return iter(self._items)
+
+
+class InventoryAPIHandler(APIHandler[ApiItemT]):
+    """Opt in to validated list refreshes and per-request inventory."""
+
+    valid_item: Callable[[dict[str, Any]], bool]
+
+    @override
+    async def update(self) -> None:
+        """Refresh usable items without collecting IDs."""
+        await self._refresh_list()
+
+    async def update_inventory(self) -> ApiInventory:
+        """Refresh the cache and report only IDs seen in this response."""
+        ids: set[str] = set()
+        row_count = await self._refresh_list(ids)
+        return ApiInventory(
+            ids=frozenset(ids), complete=bool(ids) and len(ids) == row_count
+        )
+
+    async def _refresh_list(self, ids: set[str] | None = None) -> int:
+        """Cache usable items and return the row count before filtering."""
+        response = await self.controller.request(self.api_request)
+        rows = response.get("data")
+        if not isinstance(rows, list):
+            return 0
+
+        for row in rows:
+            if (
+                not isinstance(row, dict)
+                or not isinstance(obj_id := self._obj_id_from_raw(row), str)
+                or not obj_id.strip()
+                or not self.valid_item(row)
+            ):
+                continue
+            self._store_item(obj_id, row)
+            if ids is not None:
+                ids.add(obj_id)
+
+        return len(rows)
