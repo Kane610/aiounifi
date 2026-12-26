@@ -1,19 +1,18 @@
 """WLANs as part of a UniFi network."""
 
-from typing import Any, override
-
-from ..models.api import ApiInventory, TypedApiResponse
+from ..models.api import TypedApiResponse
 from ..models.message import MessageKey
 from ..models.wlan import (
     Wlan,
     WlanEnableRequest,
     WlanListRequest,
+    valid_wlan,
     wlan_qr_code,
 )
-from .api_handlers import APIHandler
+from .api_handlers import InventoryAPIHandler
 
 
-class Wlans(APIHandler[Wlan]):
+class Wlans(InventoryAPIHandler[Wlan]):
     """Represents WLAN configurations."""
 
     obj_id_key = "_id"
@@ -21,20 +20,7 @@ class Wlans(APIHandler[Wlan]):
     process_messages = (MessageKey.WLAN_CONF_ADDED, MessageKey.WLAN_CONF_UPDATED)
     remove_messages = (MessageKey.WLAN_CONF_DELETED,)
     api_request = WlanListRequest.create()
-
-    @override
-    async def update(self) -> None:
-        """Refresh usable WLANs without collecting IDs."""
-        await self._refresh_list(self._valid_item)
-
-    async def update_inventory(self) -> ApiInventory:
-        """Refresh WLANs and report only IDs listed in this response."""
-        return await self._update_inventory(self._valid_item)
-
-    @staticmethod
-    def _valid_item(raw: dict[str, Any]) -> bool:
-        """Check fields required for WLAN inventory."""
-        return isinstance(raw.get("name"), str) and isinstance(raw.get("enabled"), bool)
+    valid_item = staticmethod(valid_wlan)
 
     async def enable(self, wlan: Wlan) -> TypedApiResponse:
         """Block client from controller."""

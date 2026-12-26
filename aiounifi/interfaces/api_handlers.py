@@ -5,7 +5,7 @@ from __future__ import annotations
 from abc import ABC
 from collections.abc import Callable, ItemsView, Iterator, ValuesView
 import enum
-from typing import TYPE_CHECKING, Any, Generic, cast, final
+from typing import TYPE_CHECKING, Any, Generic, cast, final, override
 
 from ..models.api import ApiInventory, ApiItemT, ApiRequest
 
@@ -187,21 +187,26 @@ class APIHandler(SubscriptionHandler, Generic[ApiItemT]):
         """Allow iterate over items."""
         return iter(self._items)
 
-    async def _update_inventory(
-        self, validate: Callable[[dict[str, Any]], bool]
-    ) -> ApiInventory:
+
+class InventoryAPIHandler(APIHandler[ApiItemT]):
+    """Opt in to validated list refreshes and per-request inventory."""
+
+    valid_item: Callable[[dict[str, Any]], bool]
+
+    @override
+    async def update(self) -> None:
+        """Refresh usable items without collecting IDs."""
+        await self._refresh_list()
+
+    async def update_inventory(self) -> ApiInventory:
         """Refresh the cache and report only IDs seen in this response."""
         ids: set[str] = set()
-        row_count = await self._refresh_list(validate, ids)
+        row_count = await self._refresh_list(ids)
         return ApiInventory(
             ids=frozenset(ids), complete=bool(ids) and len(ids) == row_count
         )
 
-    async def _refresh_list(
-        self,
-        validate: Callable[[dict[str, Any]], bool],
-        ids: set[str] | None = None,
-    ) -> int:
+    async def _refresh_list(self, ids: set[str] | None = None) -> int:
         """Cache usable items and return the row count before filtering."""
         response = await self.controller.request(self.api_request)
         rows = response.get("data")
@@ -213,7 +218,7 @@ class APIHandler(SubscriptionHandler, Generic[ApiItemT]):
                 not isinstance(row, dict)
                 or not isinstance(obj_id := self._obj_id_from_raw(row), str)
                 or not obj_id.strip()
-                or not validate(row)
+                or not self.valid_item(row)
             ):
                 continue
             self._store_item(obj_id, row)

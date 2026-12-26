@@ -90,6 +90,11 @@ class WlanEnableRequest(ApiRequest):
         )
 
 
+def valid_wlan(raw: dict[str, Any]) -> bool:
+    """Check fields required for WLAN inventory."""
+    return isinstance(raw.get("name"), str) and isinstance(raw.get("enabled"), bool)
+
+
 def wlan_qr_code(
     name: str,
     password: str | None,
