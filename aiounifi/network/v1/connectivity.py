@@ -36,8 +36,8 @@ from typing import TYPE_CHECKING, cast
 
 import orjson
 
-from ... import http
 from ...errors import NetworkApiError, RequestError
+from ...interfaces.connectivity import request_http
 from .errors import (
     V1AuthenticationRateLimitError,
     V1BadGateway,
@@ -128,7 +128,7 @@ class Connectivity:
         )
 
         for attempt in range(self.bad_gateway_retries + 1):
-            response = await http.request(
+            response = await request_http(
                 self.config,
                 api_request.method,
                 url,

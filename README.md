@@ -51,7 +51,13 @@ aiounifi 10.0.0.1 -p 443 -k <api-key>
 ## UniFi OS console information
 
 `Controller.console` provides `get_info()` for the console's `/api/system`
-endpoint, independently of Network site selection. Configure the same
+endpoint, independently of Network site selection. This is a UniFi OS web API,
+not an endpoint of the official Network Integration API. The latter serves
+[`/v1/info`](https://developer.ui.com/network/v10.5.67/getinfo) below
+`/proxy/network/integration` and returns `applicationVersion`, not console identity.
+Console models and interfaces therefore live outside `network/v1`.
+
+Configure the same
 `Configuration.api_key` used by `Controller.network`; no username, password,
 login or cloud connection is needed.
 
@@ -81,9 +87,11 @@ are optional strings; additional console fields are retained. The client sends
 `X-API-KEY` and honors the configured TLS context. Supply a context that trusts
 your console's certificate.
 
-Verified on a UDM Pro with UniFi OS 6.0.19 / Network 11.1.61 using a working
-Network Integration API key. On that firmware, `/api/system` also returns this
-information without credentials: its success does **not** validate the key.
+Verified on a UDM Pro and UDR with UniFi OS 6.0.19 / Network 11.1.61 using
+working Network Integration API keys. Additional UDR and UDM SE consoles
+returned the same required identity fields in anonymous reads. All five
+reachable consoles exposed `/api/system` without credentials: its success
+does **not** validate the key.
 The client requires an explicit API key for consistency with its intended use.
 This console endpoint is separate from the documented Network Integration API;
 other models, firmware versions and standalone Network servers may not expose it.

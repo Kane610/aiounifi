@@ -23,9 +23,9 @@ class Configuration:
     api_key: str | None = None
     """Key from Network > Integrations in the console.
 
-    Authenticates Network API v1 (`Controller.network`) and supported UniFi OS
-    console requests (`Controller.console`); the legacy interfaces still need
-    `username` and `password`.
+    Authenticates Network API v1 (`Controller.network`). Also sent with
+    `Controller.console` requests, whose endpoint may be anonymously readable.
+    The legacy interfaces still need `username` and `password`.
     """
 
     @property

@@ -2,7 +2,6 @@
 
 from http import HTTPStatus
 
-from .. import http
 from ..errors import (
     AiounifiException,
     BadGateway,
@@ -15,6 +14,7 @@ from ..errors import (
 )
 from ..models.configuration import Configuration
 from ..models.console import ConsoleInfo, ConsoleInfoRequest
+from .connectivity import request_http
 
 STATUS_EXCEPTION_MAP: dict[int, type[AiounifiException]] = {
     HTTPStatus.UNAUTHORIZED: Unauthorized,
@@ -38,7 +38,7 @@ class Console:
         if not api_key:
             raise RequestError("An api_key is required for console requests")
         api_request = ConsoleInfoRequest()
-        response = await http.request(
+        response = await request_http(
             self.config,
             api_request.method,
             f"{self.config.url}{api_request.path}",

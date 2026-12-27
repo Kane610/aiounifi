@@ -26,7 +26,7 @@ from aiounifi.errors import (
 from aiounifi.models.configuration import Configuration
 
 CONSOLE_URL = "https://host:8443/api/system"
-FIXTURE = Path(__file__).parent / "fixtures" / "console_system.json"
+FIXTURES = Path(__file__).parent / "fixtures"
 
 
 @pytest.fixture
@@ -36,16 +36,25 @@ async def console_config() -> AsyncGenerator[Configuration]:
         yield Configuration(session, "host", api_key="secret-key")
 
 
+@pytest.mark.parametrize(
+    "fixture_name",
+    [
+        pytest.param("console_system.json", id="udm-pro"),
+        pytest.param("console_system_udr.json", id="udr"),
+        pytest.param("console_system_udm_se.json", id="udm-se"),
+    ],
+)
 @pytest.mark.parametrize("tls_context", [False, create_default_context()])
 async def test_console_identity(
     mock_aioresponse: aioresponses,
     console_config: Configuration,
     tls_context: SSLContext | Literal[False],
+    fixture_name: str,
 ) -> None:
     """Read a sanitized real-console response with the configured TLS policy."""
     console_config.ssl_context = tls_context
     console_config.api_key = "  secret-key\n"
-    payload = orjson.loads(FIXTURE.read_bytes())
+    payload = orjson.loads((FIXTURES / fixture_name).read_bytes())
     mock_aioresponse.get(CONSOLE_URL, payload=payload)
     controller = Controller(console_config)
 
