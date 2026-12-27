@@ -23,8 +23,9 @@ class Configuration:
     api_key: str | None = None
     """Key from Network > Integrations in the console.
 
-    Authenticates the Network API v1 (`Controller.network`) on its own; the
-    legacy interfaces still need `username` and `password`.
+    Authenticates Network API v1 (`Controller.network`). Also sent with
+    `Controller.console` requests, whose endpoint may be anonymously readable.
+    The legacy interfaces still need `username` and `password`.
     """
 
     @property

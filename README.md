@@ -48,6 +48,63 @@ Try it from the command line:
 aiounifi 10.0.0.1 -p 443 -k <api-key>
 ```
 
+## UniFi OS console information
+
+`Controller.console` provides `get_info()` for the console's `/api/system`
+endpoint, independently of Network site selection. This is a UniFi OS web API,
+not an endpoint of the official Network Integration API. The latter serves
+[`/v1/info`](https://developer.ui.com/network/v10.5.67/getinfo) below
+`/proxy/network/integration` and returns `applicationVersion`, not console identity.
+Console models and interfaces therefore live outside `network/v1`.
+
+Configure the same
+`Configuration.api_key` used by `Controller.network`; no username, password,
+login or cloud connection is needed.
+
+```python
+import ssl
+
+from aiohttp import ClientSession
+
+from aiounifi.controller import Controller
+from aiounifi.models.configuration import Configuration
+
+async with ClientSession() as session:
+    config = Configuration(
+        session,
+        "console.example.com",
+        port=443,
+        api_key="...",
+        ssl_context=ssl.create_default_context(),
+    )
+    info = await Controller(config).console.get_info()
+    console_mac = info["mac"]
+    console_name = info.get("name")
+```
+
+The returned object requires a nonempty `mac`. `name` and `directConnectDomain`
+are optional strings; additional console fields are retained. The client sends
+`X-API-KEY` and honors the configured TLS context. Supply a context that trusts
+your console's certificate.
+
+Verified on a UDM Pro and UDR with UniFi OS 6.0.19 / Network 11.1.61 using
+working Network Integration API keys. Additional UDR and UDM SE consoles
+returned the same required identity fields in anonymous reads. All five
+reachable consoles exposed `/api/system` without credentials: its success
+does **not** validate the key.
+The client requires an explicit API key for consistency with its intended use.
+This console endpoint is separate from the documented Network Integration API;
+other models, firmware versions and standalone Network servers may not expose it.
+The sanitized response and verification details are in
+[`tests/fixtures/README.md`](tests/fixtures/README.md).
+
+HTTP 401, 403 and 404 raise `Unauthorized`, `Forbidden` and `EndpointNotFound`,
+respectively. HTTP 502 and 503 raise `BadGateway` and `ServiceUnavailable`.
+Other non-200 statuses (including 429), invalid JSON and malformed identity data
+raise `ResponseError`. Connection failures raise `RequestError`, and certificate
+verification failures raise its `CertificateError` subclass. Console calls make
+one request without automatic retries and do not raise Network v1-specific errors.
+
 ## Two-factor authentication
 
 When using `Configuration.totp_secret`, pyotp 2.12.2 and later require a

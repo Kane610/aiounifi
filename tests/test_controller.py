@@ -1156,10 +1156,15 @@ async def test_websocket(aiohttp_server, caplog: pytest.LogCaptureFixture) -> No
 
     app = web.Application()
     app.router.add_get("/wss/s/default/events", handler)
-    await aiohttp_server(app, port=8443, ssl=ssl_context)
+    server = await aiohttp_server(app, ssl=ssl_context)
 
     config = Configuration(
-        ClientSession(), "0.0.0.0", username="user", password="pass", ssl_context=False
+        ClientSession(),
+        server.host,
+        port=server.port,
+        username="user",
+        password="pass",
+        ssl_context=False,
     )
     controller = Controller(config)
     await controller.start_websocket()

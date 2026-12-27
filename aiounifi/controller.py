@@ -10,6 +10,7 @@ from .interfaces.backups import Backups
 from .interfaces.clients import Clients
 from .interfaces.clients_all import ClientsAll
 from .interfaces.connectivity import Connectivity
+from .interfaces.console import Console
 from .interfaces.devices import Devices
 from .interfaces.dpi_restriction_apps import DPIRestrictionApps
 from .interfaces.dpi_restriction_groups import DPIRestrictionGroups
@@ -68,6 +69,11 @@ class Controller:
         self.traffic_routes = TrafficRoutes(self)
         self.vouchers = Vouchers(self)
         self.wlans = Wlans(self)
+
+    @cached_property
+    def console(self) -> Console:
+        """Client of the UniFi OS console API using `Configuration.api_key`."""
+        return Console(self.connectivity.config)
 
     @cached_property
     def network(self) -> ApiClient:

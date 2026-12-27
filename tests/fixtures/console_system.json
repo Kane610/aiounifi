@@ -1,0 +1,34 @@
+{
+  "hardware": {
+    "shortname": "UDMPRO"
+  },
+  "name": "Example console",
+  "mac": "00:11:22:33:44:55",
+  "directConnectDomain": "001122334455.example.test",
+  "deviceState": "setup",
+  "deviceErrorCode": null,
+  "uidb": {
+    "guid": "00000000-0000-4000-8000-000000000001",
+    "id": "example-product",
+    "images": {
+      "default": "https://example.test/default.png",
+      "nopadding": "https://example.test/nopadding.png",
+      "topology": "https://example.test/topology.png",
+      "blueprint": "https://example.test/blueprint.png",
+      "blueprint-dark": "https://example.test/blueprint-dark.png",
+      "mobile-connection": "https://example.test/mobile-connection.png",
+      "mobile-internet-connected": "https://example.test/mobile-internet-connected.png",
+      "mobile-no-internet": "https://example.test/mobile-no-internet.png",
+      "rack": "https://example.test/rack.png"
+    }
+  },
+  "debugEnabled": false,
+  "cloudConnected": true,
+  "cloudRegistrationRevoked": false,
+  "isOrHasGatewayInLAN": true,
+  "remoteAccessEnabled": true,
+  "hasInternet": true,
+  "hasInternetLastChanged": 1700000000000,
+  "isSingleUser": false,
+  "isSsoEnabled": true
+}
