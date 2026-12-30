@@ -7,6 +7,7 @@ from copy import deepcopy
 
 import pytest
 
+from aiounifi.errors import ServiceUnavailable
 from aiounifi.models.wlan import (
     WlanChangePasswordRequest,
     WlanEnableRequest,
@@ -14,6 +15,142 @@ from aiounifi.models.wlan import (
 )
 
 from .fixtures import WLANS
+
+WLAN_URL = "https://host:8443/api/s/default/rest/wlanconf"
+
+
+@pytest.mark.parametrize(
+    "malformed",
+    [
+        pytest.param({"name": "Missing ID", "enabled": True}, id="missing-id"),
+        pytest.param({"_id": " ", "name": "Blank ID", "enabled": True}, id="blank-id"),
+        pytest.param(
+            {"_id": 123, "name": "Numeric ID", "enabled": True}, id="numeric-id"
+        ),
+        pytest.param({"_id": WLANS[0]["_id"]}, id="id-only"),
+        pytest.param({"_id": WLANS[0]["_id"], "enabled": True}, id="missing-name"),
+        pytest.param({**WLANS[0], "name": 123}, id="numeric-name"),
+        pytest.param(
+            {"_id": WLANS[0]["_id"], "name": WLANS[0]["name"]}, id="missing-enabled"
+        ),
+        pytest.param({**WLANS[0], "enabled": "false"}, id="string-enabled"),
+        pytest.param(None, id="non-object"),
+    ],
+)
+async def test_partial_wlan_refresh_preserves_valid_data(
+    mock_aioresponse, unifi_controller, malformed
+):
+    """A bad row must not corrupt a known WLAN or block a valid update."""
+    wlans = unifi_controller.wlans
+    cached, changed = WLANS
+    mock_aioresponse.get(WLAN_URL, payload={"data": WLANS})
+    await wlans.update()
+    mock_aioresponse.get(
+        WLAN_URL, payload={"data": [malformed, {**changed, "name": "Renamed"}]}
+    )
+    await wlans.update()
+
+    assert wlans[changed["_id"]].name == "Renamed"
+    assert wlans[changed["_id"]].enabled is False
+    assert set(wlans) == {cached["_id"], changed["_id"]}
+    assert wlans[cached["_id"]].name == cached["name"]
+    assert wlans[cached["_id"]].enabled is True
+
+
+@pytest.mark.parametrize("payload", [{}, {"data": []}], ids=["missing", "empty"])
+async def test_empty_refresh_keeps_cached_wlan(
+    mock_aioresponse, unifi_controller, payload
+):
+    """An empty response must not evict previously discovered WLANs."""
+    wlans = unifi_controller.wlans
+    mock_aioresponse.get(WLAN_URL, payload={"data": [WLANS[0]]})
+    await wlans.update()
+    mock_aioresponse.get(WLAN_URL, payload=payload)
+    await wlans.update()
+
+    assert wlans[WLANS[0]["_id"]].name == WLANS[0]["name"]
+
+
+async def test_failed_refresh_keeps_cached_wlan(mock_aioresponse, unifi_controller):
+    """Preserve cached WLANs without hiding the failed request."""
+    wlans = unifi_controller.wlans
+    mock_aioresponse.get(WLAN_URL, payload={"data": [WLANS[0]]})
+    await wlans.update()
+    mock_aioresponse.get(WLAN_URL, status=503, payload={"data": [WLANS[1]]})
+    with pytest.raises(ServiceUnavailable, match="503"):
+        await wlans.update()
+
+    assert set(wlans) == {WLANS[0]["_id"]}
+
+
+async def test_wlan_inventory_excludes_cached_ids(mock_aioresponse, unifi_controller):
+    """A refresh reports only listed IDs without evicting other cached WLANs."""
+    wlans = unifi_controller.wlans
+    first, second = WLANS
+    mock_aioresponse.get(WLAN_URL, payload={"data": WLANS})
+    original = await wlans.update_inventory()
+    mock_aioresponse.get(WLAN_URL, payload={"data": [second]})
+    current = await wlans.update_inventory()
+
+    assert original.complete
+    assert original.ids == {first["_id"], second["_id"]}
+    assert current.complete
+    assert current.ids == {second["_id"]}
+    assert wlans[first["_id"]].name == first["name"]
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        pytest.param({}, id="missing"),
+        pytest.param({"data": []}, id="empty"),
+        pytest.param({"data": None}, id="null"),
+        pytest.param({"data": WLANS[0]}, id="not-a-list"),
+        pytest.param({"data": [None, {}]}, id="no-valid-rows"),
+    ],
+)
+async def test_unusable_wlan_inventory(mock_aioresponse, unifi_controller, payload):
+    """No usable rows means no fresh IDs even with a populated cache."""
+    wlans = unifi_controller.wlans
+    mock_aioresponse.get(WLAN_URL, payload={"data": WLANS})
+    await wlans.update()
+    mock_aioresponse.get(WLAN_URL, payload=payload)
+    inventory = await wlans.update_inventory()
+
+    assert not inventory.complete
+    assert not inventory.ids
+    assert set(wlans) == {wlan["_id"] for wlan in WLANS}
+
+
+@pytest.mark.parametrize(
+    "bad_row",
+    [
+        pytest.param({"name": "Missing ID", "enabled": True}, id="missing-id"),
+        pytest.param({"_id": WLANS[0]["_id"]}, id="missing-fields"),
+        pytest.param(WLANS[1], id="duplicate-id"),
+    ],
+)
+async def test_partial_wlan_inventory(mock_aioresponse, unifi_controller, bad_row):
+    """Keep usable IDs but do not report a partial list as complete."""
+    wlans = unifi_controller.wlans
+    mock_aioresponse.get(WLAN_URL, payload={"data": [bad_row, WLANS[1]]})
+    inventory = await wlans.update_inventory()
+
+    assert not inventory.complete
+    assert inventory.ids == {WLANS[1]["_id"]}
+    assert wlans[WLANS[1]["_id"]].enabled is False
+
+
+async def test_wlan_inventory_request_failure(mock_aioresponse, unifi_controller):
+    """A failed request cannot return an earlier successful inventory."""
+    wlans = unifi_controller.wlans
+    mock_aioresponse.get(WLAN_URL, payload={"data": WLANS})
+    await wlans.update_inventory()
+    mock_aioresponse.get(WLAN_URL, status=503)
+    with pytest.raises(ServiceUnavailable):
+        await wlans.update_inventory()
+
+    assert set(wlans) == {wlan["_id"] for wlan in WLANS}
 
 
 async def test_wlan_password_change(

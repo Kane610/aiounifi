@@ -48,6 +48,29 @@ Try it from the command line:
 aiounifi 10.0.0.1 -p 443 -k <api-key>
 ```
 
+## Fresh inventory
+
+Only handlers for full-list endpoints can opt in to validated inventory
+refreshes. Currently only WLANs provide `update_inventory()`. Partial updates
+and WebSocket messages still merge into the cache as before.
+
+`await controller.wlans.update()` refreshes the legacy WLAN cache. It skips
+malformed records and keeps previously known WLANs that are absent from the
+response. To tell which IDs the controller just listed, use this instead:
+
+```python
+inventory = await controller.wlans.update_inventory()
+if inventory.complete:
+    for wlan_id in inventory.ids:
+        print(controller.wlans[wlan_id].name)
+```
+
+This makes the same single request and updates the same cache. `ids` contains
+only the usable WLANs in that response. `complete` is false for a missing,
+empty or malformed list, duplicate IDs, or any row without a nonblank string
+ID, a string name and a boolean enabled state. It cannot detect a controller
+silently omitting records. Request errors propagate as usual.
+
 ## Two-factor authentication
 
 When using `Configuration.totp_secret`, pyotp 2.12.2 and later require a
