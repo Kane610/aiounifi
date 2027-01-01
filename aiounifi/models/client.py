@@ -52,6 +52,7 @@ class TypedClient(TypedDict):
     is_11r: bool
     is_guest: bool
     is_wired: bool
+    last_ip: str
     last_seen: bool
     latest_assoc_time: bool
     mac: str
@@ -252,6 +253,11 @@ class Client(ApiItem):
     def is_wired(self) -> bool:
         """Is client wired."""
         return self.raw.get("is_wired", False)
+
+    @property
+    def last_ip(self) -> str:
+        """Last known IP of client."""
+        return self.raw.get("last_ip", "")
 
     @property
     def last_seen(self) -> int:

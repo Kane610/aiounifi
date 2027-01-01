@@ -32,6 +32,7 @@ test_data = [
             "ip": "",
             "is_guest": False,
             "is_wired": False,
+            "last_ip": "",
             "last_seen": 0,
             "last_seen_by_access_point": 0,
             "last_seen_by_gateway": 0,
@@ -61,7 +62,7 @@ test_data = [
         },
     ),
     (
-        [WIRELESS_CLIENT],
+        [WIRELESS_CLIENT | {"last_ip": "192.168.0.2"}],
         {
             "access_point_mac": "80:2a:a8:00:01:02",
             "association_time": 1587753456,
@@ -76,6 +77,7 @@ test_data = [
             "ip": "192.168.0.1",
             "is_guest": False,
             "is_wired": False,
+            "last_ip": "192.168.0.2",
             "last_seen": 1587765360,
             "last_seen_by_access_point": 1587765360,
             "last_seen_by_gateway": 1587765372,
